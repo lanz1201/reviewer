@@ -104,6 +104,17 @@ If none of these work, open **Settings → App**. It should say **Offline ready*
 ### Updating a Netlify Drop site
 Dropping the folder on the main Netlify Drop page again creates a **new site at a new address**, and your data doesn't follow it. To keep the same address, open your site in Netlify, go to **Deploys**, and drag the folder onto the deploy drop area there. (If Netlify asks you to claim the site with a free account, do it: unclaimed Drop sites can be deleted after a short time.)
 
+## Math (LaTeX)
+Stems, choices and rationales can contain LaTeX. It's rendered with the bundled KaTeX, so no connection is needed.
+
+| Write | Shows as |
+|---|---|
+| `$x^2$` or `\(x^2\)` | Inline math |
+| `$$...$$`, `\[...\]` or `\begin{align}...\end{align}` | Equation on its own line |
+| `\$` | A literal dollar sign |
+
+A `$` only starts math when it's directly followed by a character and closed by a `$` directly after one, so prices like "$5 and $10" stay as text. Invalid LaTeX is shown in red instead of breaking the question. In JSON files a backslash is written twice, e.g. `"\\frac{1}{2}"`. Exports from Reviewlution already do this.
+
 ## Your data doesn't move between addresses
 Browsers keep data separately for each address. A bank you loaded at `file://…` isn't visible at `http://localhost:8080` or on your hosted site, and the reverse is also true. To move:
 1. Re-import your question files at the new address.
@@ -126,4 +137,5 @@ Open copies then download the new version in the background and show **"A new ve
 | `manifest.webmanifest` | App name, icons, colors, `.json` file handling |
 | `icons/` | App icons: SVG, PNG 192/512, maskable, Apple touch, favicon |
 | `fonts/` | Plus Jakarta Sans, Space Grotesk, Geist Mono (Latin subsets, OFL) |
-| `sample/` | A sample question file for trying it out |
+| `vendor/katex/` | KaTeX 0.19.1 (MIT) for math: script, stylesheet and fonts, so LaTeX works offline |
+| `sample/` | A sample question file for trying it out (one item uses LaTeX) |

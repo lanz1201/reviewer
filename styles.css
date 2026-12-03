@@ -386,3 +386,12 @@ details > summary::-webkit-details-marker { display: none; }
 .switch:disabled { opacity: .4; cursor: not-allowed; }
 .toast.actionable { pointer-events: auto; display: flex; align-items: center; gap: 14px; white-space: nowrap; padding: 8px 8px 8px 16px; }
 .toast button { border: 0; background: var(--flame); color: var(--flame-foreground); font-weight: 700; font-size: 13px; height: 30px; padding: 0 12px; border-radius: 8px; }
+
+/* Math (KaTeX). Same sizing as the main site's .rl-math. */
+.rl-math { white-space: normal; }
+.rl-math .katex { font-size: 1.08em; }
+.rl-math-display { display: block; max-width: 100%; overflow: auto hidden; }
+.rl-math .katex-display { margin: .5em 0; }
+.rl-math .katex-display > .katex { padding: 0 .15em; }
+.choice-text .rl-math-display .katex-display, .fc-answer .rl-math-display .katex-display { margin: .2em 0; text-align: left; }
+.choice-text .katex-display > .katex { text-align: left; }

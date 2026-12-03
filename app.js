@@ -231,6 +231,67 @@
     if (Array.isArray(kid)) { kid.forEach(function (k) { append(el, k); }); return; }
     el.appendChild(kid instanceof Node ? kid : document.createTextNode(String(kid)));
   }
+  // Math: split text into plain text and LaTeX, render the LaTeX with the bundled KaTeX.
+  // Delimiters: $$…$$, \[…\], \begin{env}…\end{env} (display); \(…\), $…$ (inline).
+  // A lone $ stays a dollar sign unless it opens and closes like math ("$x$", not "$5 and $10");
+  // \$ is always a literal dollar sign. Plain text still goes through text nodes.
+  function splitMath(s) {
+    var out = [], buf = '', i = 0, n = s.length;
+    function flush() { if (buf) { out.push({ text: buf }); buf = ''; } }
+    function math(tex, display, end) { flush(); out.push({ tex: tex, display: display }); i = end; }
+    while (i < n) {
+      var c = s[i], rest;
+      if (c === '\\' && s[i + 1] === '$') { buf += '$'; i += 2; continue; }
+      if (c === '$' && s[i + 1] === '$') {
+        var e = s.indexOf('$$', i + 2);
+        if (e > i + 2) { math(s.slice(i + 2, e), true, e + 2); continue; }
+      } else if (c === '\\' && (s[i + 1] === '[' || s[i + 1] === '(')) {
+        var close = s[i + 1] === '[' ? '\\]' : '\\)', e2 = s.indexOf(close, i + 2);
+        if (e2 > i + 2) { math(s.slice(i + 2, e2), s[i + 1] === '[', e2 + 2); continue; }
+      } else if (c === '\\' && (rest = /^\\begin\{([a-zA-Z]+\*?)\}/.exec(s.slice(i, i + 40)))) {
+        var endTag = '\\end{' + rest[1] + '}', e3 = s.indexOf(endTag, i);
+        if (e3 !== -1) { math(s.slice(i, e3 + endTag.length), true, e3 + endTag.length); continue; }
+      } else if (c === '$' && s[i + 1] && !/\s/.test(s[i + 1])) {
+        var j = i + 1;
+        while ((j = s.indexOf('$', j)) !== -1 && s[j - 1] === '\\') j++;
+        if (j !== -1 && !/\s/.test(s[j - 1]) && !/[0-9]/.test(s[j + 1] || '')) { math(s.slice(i + 1, j), false, j + 1); continue; }
+      }
+      buf += c; i++;
+    }
+    flush();
+    return out;
+  }
+  var mathCache = {};
+  function renderTex(tex, display) {
+    var key = (display ? 'D' : 'I') + tex;
+    if (!(key in mathCache)) {
+      // trust:false (the default) blocks \href, \url, \includegraphics and raw HTML.
+      mathCache[key] = window.katex.renderToString(tex, { displayMode: display, throwOnError: false, strict: 'ignore', trust: false, output: 'htmlAndMathml' });
+    }
+    return mathCache[key];
+  }
+  // Returns a fragment for h(): text nodes for prose, KaTeX markup for math.
+  function rich(s) {
+    s = s == null ? '' : String(s);
+    if (!window.katex || !/[$\\]/.test(s)) return s;
+    var frag = document.createDocumentFragment(), parts = splitMath(s);
+    parts.forEach(function (part, k) {
+      if (part.text != null) {
+        // A display equation is its own block, so drop the line break right next to it.
+        var t = part.text;
+        if (parts[k - 1] && parts[k - 1].display) t = t.replace(/^[ \t]*\r?\n/, '');
+        if (parts[k + 1] && parts[k + 1].display) t = t.replace(/\r?\n[ \t]*$/, '');
+        if (t) frag.appendChild(document.createTextNode(t));
+        return;
+      }
+      var span = document.createElement('span');
+      span.className = 'rl-math' + (part.display ? ' rl-math-display' : '');
+      try { span.innerHTML = renderTex(part.tex, part.display); }
+      catch (e) { span.textContent = part.tex; }
+      frag.appendChild(span);
+    });
+    return frag;
+  }
   function icon(name, cls) {
     return h('span', { class: 'icon' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true',
       svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>' });
@@ -911,7 +972,7 @@
         return h('button', { type: 'button', class: 'choice' + (fresh && picked ? ' fresh' : ''), 'data-state': state,
           disabled: r.revealed, 'aria-pressed': String(picked), onclick: function () { pick(cid); } },
           h('span', { class: 'letter' }, LETTERS[i]),
-          h('span', { class: 'choice-text' }, ch.text),
+          h('span', { class: 'choice-text' }, rich(ch.text)),
           mark);
       }));
 
@@ -925,7 +986,7 @@
           icon(ok ? 'check' : 'x'), ok ? 'Correct' : (r.mode === 'sudden' ? 'Run over · answer: ' : 'Not quite · answer: ') + (ok ? '' : answerLetters)),
         q.rationale ? h('div', { class: 'why' + (fresh ? ' fresh' : '') },
           h('div', { class: 'why-head' }, icon('bulb'), 'Why'),
-          h('p', null, q.rationale)) : null,
+          h('p', null, rich(q.rationale))) : null,
         h('div', { class: 'sticky-actions' },
           h('button', { class: 'btn btn-flame btn-block', style: 'height:52px;border-radius:16px;font-size:16px', onclick: next },
             last ? 'See results' : 'Next', icon('right')))
@@ -968,7 +1029,7 @@
       h('div', { class: 'row wrap', style: 'gap:8px' },
         h('p', { class: 'eyebrow' }, q.subject + ' · ' + q.topic),
         q.difficulty !== 'UNRATED' ? h('span', { class: 'tag' }, q.difficulty) : null),
-      h('p', { class: 'stem' }, q.stem),
+      h('p', { class: 'stem' }, rich(q.stem)),
       q.sata ? h('span', { class: 'tag role', style: 'align-self:flex-start' }, 'Select all that apply') : null,
       choices,
       after,
@@ -986,17 +1047,17 @@
     if (!r.flipped) {
       face = h('button', { type: 'button', class: 'flashcard front', onclick: flip, 'aria-label': 'Flip card' },
         h('p', { class: 'eyebrow' }, q.subject + ' · ' + q.topic),
-        h('p', { class: 'stem' }, q.stem),
+        h('p', { class: 'stem' }, rich(q.stem)),
         h('span', { class: 'flip-hint' }, icon('rotate'), q.sata ? 'Recall every correct answer, then flip' : 'Recall the answer, then flip'));
     } else {
       face = h('div', { class: 'flashcard back' + (fresh ? ' fresh' : '') },
-        h('p', { class: 'fc-stem' }, q.stem),
+        h('p', { class: 'fc-stem' }, rich(q.stem)),
         h('hr', { class: 'divider' }),
         h('p', { class: 'eyebrow role-ink' }, answers.length > 1 ? 'Answers' : 'Answer'),
         h('div', { class: 'stack', style: 'gap:8px' }, answers.map(function (a) {
-          return h('div', { class: 'fc-answer' }, icon('check'), h('span', null, a.text));
+          return h('div', { class: 'fc-answer' }, icon('check'), h('span', null, rich(a.text)));
         })),
-        q.rationale ? h('div', null, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), h('p', { style: 'margin:0;white-space:pre-wrap' }, q.rationale)) : null);
+        q.rationale ? h('div', null, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), h('p', { style: 'margin:0;white-space:pre-wrap' }, rich(q.rationale))) : null);
       // Swipe right = got it, left = missed it.
       var startX = null;
       face.addEventListener('pointerdown', function (e) { startX = e.clientX; });
@@ -1126,7 +1187,7 @@
         h('span', { class: 'gap-chip ' + (x.ok ? 'ok' : 'bad') }, x.ok ? 'Correct' : 'Missed'),
         reportButton(q.id)),
       h('p', { class: 'eyebrow' }, q.subject + ' · ' + q.topic),
-      h('p', { class: 'stem' }, q.stem),
+      h('p', { class: 'stem' }, rich(q.stem)),
       h('div', { class: 'card' }, x.qi.order.map(function (cid, k) {
         var picked = x.picked.indexOf(cid) !== -1, isCorrect = q.correct.indexOf(cid) !== -1;
         var verdict = isCorrect ? 'correct' : (picked ? 'incorrect' : null);
@@ -1137,10 +1198,10 @@
           h('span', { class: 'verdict-disc', 'data-verdict': verdict },
             verdict === 'correct' ? icon('check') : verdict === 'incorrect' ? icon('x') : h('span', { class: 'mono small' }, LETTERS[k])),
           h('div', { class: 'grow' },
-            h('div', { style: 'white-space:pre-wrap' }, h('span', { class: 'mono muted' }, LETTERS[k] + '. '), byId[cid].text),
+            h('div', { style: 'white-space:pre-wrap' }, h('span', { class: 'mono muted' }, LETTERS[k] + '. '), rich(byId[cid].text)),
             note ? h('div', { class: 'opt-note', style: 'color:var(--' + (isCorrect ? 'success' : 'destructive') + '-ink)' }, note) : null));
       })),
-      q.rationale ? h('div', { class: 'why' }, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), h('p', null, q.rationale)) : null,
+      q.rationale ? h('div', { class: 'why' }, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), h('p', null, rich(q.rationale))) : null,
       h('div', { class: 'sticky-actions' },
         h('button', { class: 'btn btn-outline', style: 'height:48px;border-radius:16px;flex:1', disabled: i === 0,
           onclick: function () { S.reviewIdx = i - 1; render(); window.scrollTo(0, 0); } }, icon('left'), 'Prev'),
@@ -1374,7 +1435,7 @@
     append(dlg, h('div', { class: 'stack', style: 'gap:14px' },
       h('div', null,
         h('p', { class: 'eyebrow' }, existing ? 'Edit report' : 'Report this question'),
-        h('h2', { id: 'report-title', class: 'report-stem' }, snap.stem)),
+        h('h2', { id: 'report-title', class: 'report-stem' }, rich(snap.stem))),
       h('div', { class: 'chips', role: 'group', 'aria-label': 'Reasons' }, REPORT_REASONS.map(chip)),
       h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Note'), note),
       err,
@@ -1448,7 +1509,7 @@
         var q = bank[rep.id], snap = q ? snapshotOf(q) : rep.snapshot || {};
         return h('div', { class: 'card stack report-card' },
           h('p', { class: 'eyebrow' }, (snap.subject || '') + ' · ' + (snap.topic || '')),
-          h('p', { class: 'report-stem clamp' }, snap.stem),
+          h('p', { class: 'report-stem clamp' }, rich(snap.stem)),
           h('div', { class: 'chips' }, rep.reasons.map(function (r) {
             return h('span', { class: 'tag', style: r === 'Wrong answer key' ? 'background:var(--destructive-tint);color:var(--destructive-ink)' : null }, r);
           })),
