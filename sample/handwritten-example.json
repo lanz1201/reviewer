@@ -1,0 +1,70 @@
+{
+  "$schema": "../schema.json",
+  "questions": [
+    {
+      "question": "What is the smallest valid question?",
+      "choices": ["One with an id", "A stem, two choices and an answer"],
+      "answer": "B"
+    },
+    {
+      "stem": "Which developing agent rapidly produces the gray tones of the radiographic image?",
+      "subject": "IMAGE PRODUCTION AND EVALUATION",
+      "topic": "PHOTOCHEMISTRY",
+      "difficulty": "EASY",
+      "choices": [
+        { "text": "Phenidone", "correct": true, "rationale": "Fast-acting reducer: it builds the **gray tones** (lighter densities)." },
+        { "text": "Hydroquinone", "rationale": "A developing agent too, but *slow*: it builds the **black** tones." },
+        { "text": "Glutaraldehyde", "rationale": "A hardener, not a reducing agent." },
+        { "text": "Potassium alum", "rationale": "The hardener in the **fixer**." }
+      ],
+      "rationale": "The developer has two reducing agents:\n\n| Agent | Speed | Builds |\n|---|:-:|---|\n| Phenidone | Fast | Gray tones |\n| Hydroquinone | Slow | Black tones |\n\nMemory aid: ==P==henidone = ==P==ale (gray)."
+    },
+    {
+      "stem": "Which are part of the developer solution? Select all that apply.",
+      "choices": ["Phenidone", "Hydroquinone", "Ammonium thiosulfate", "Sodium sulfite"],
+      "answer": "A, B, D",
+      "rationale": "Developer contents:\n- **Reducing agents:** phenidone, hydroquinone\n- **Preservative:** sodium sulfite\n\nAmmonium thiosulfate is the *clearing agent* in the **fixer**."
+    },
+    {
+      "stem": "Using the inverse square law, what is the new intensity when the distance doubles from $I_1 = 40$ mR?",
+      "choices": ["$10$ mR", "$20$ mR", "$80$ mR", "$160$ mR"],
+      "answer": "$10$ mR",
+      "rationale": "Intensity falls with the square of the distance:\n$$\\frac{I_1}{I_2} = \\left(\\frac{d_2}{d_1}\\right)^2$$\nDoubling the distance gives $2^2 = 4$, so $40 / 4 = 10$ mR."
+    },
+    {
+      "stem": "Which statements about the fixer are true?",
+      "choices": [
+        "It removes unexposed silver halide",
+        "It hardens the emulsion",
+        "Both A and B",
+        "Neither A nor B"
+      ],
+      "answer": "C",
+      "rationale": "\"Both A and B\" refers to choices by position, so the order is kept automatically even with shuffling on."
+    },
+    {
+      "stem": "In the diagram, which part is labelled 3?",
+      "imageUrl": "images/x-ray-tube.svg",
+      "imageAlt": "Simplified x-ray tube with three numbered parts",
+      "choices": ["Cathode", "Electron stream", "Anode (target)", "Glass envelope"],
+      "answer": "C",
+      "rationale": "Electrons leave the **cathode** (1), cross the tube (2) and strike the **anode** target (3), where x-rays are produced.\n\nThe image file sits next to this JSON in `images/`. Load the whole `sample` folder (or the JSON and the image together) so the app can find it."
+    },
+    {
+      "stem": "Which choice shows a circle? (choice images, embedded as data: URIs so no file is needed)",
+      "choices": [
+        { "text": "", "imageUrl": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect x='8' y='8' width='44' height='44' fill='%232563eb'/%3E%3C/svg%3E", "imageAlt": "Blue square" },
+        { "text": "", "imageUrl": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='30' r='22' fill='%23dc2626'/%3E%3C/svg%3E", "imageAlt": "Red circle", "correct": true },
+        { "text": "Neither", "rationale": "One of the pictures *is* a circle." }
+      ],
+      "rationale": "A rationale can show an image too:\n\n![The x-ray tube diagram](images/x-ray-tube.svg)"
+    },
+    {
+      "stem": "Put a lockOrder on any question whose choices must stay in the written order.",
+      "lockOrder": true,
+      "choices": ["First", "Second", "Third"],
+      "answer": "First",
+      "explanation": "<b>HTML works too</b>: <u>underline</u>, H<sub>2</sub>O, x<sup>2</sup>.<br>Scripts, images and styles are removed."
+    }
+  ]
+}

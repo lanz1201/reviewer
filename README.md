@@ -104,6 +104,112 @@ If none of these work, open **Settings → App**. It should say **Offline ready*
 ### Updating a Netlify Drop site
 Dropping the folder on the main Netlify Drop page again creates a **new site at a new address**, and your data doesn't follow it. To keep the same address, open your site in Netlify, go to **Deploys**, and drag the folder onto the deploy drop area there. (If Netlify asks you to claim the site with a free account, do it: unclaimed Drop sites can be deleted after a short time.)
 
+## Question file format
+The full reference is [`schema.json`](schema.json), and [`sample/handwritten-example.json`](sample/handwritten-example.json) shows every feature. Reviewlution exports work unchanged.
+
+### Smallest file that works
+```json
+[
+  { "stem": "What is 2 + 2?", "choices": ["3", "4"], "answer": "B" }
+]
+```
+
+### What the importer accepts
+- **The file:** a plain array, or an object with the list under `questions` (or `items` / `data`). JSON Lines also works.
+- **`stem`** (or `question`): required.
+- **`choices`:** at least 2. Each is a plain string, or `{ "text": "…", "id": "…", "rationale": "…", "correct": true }`.
+  - A choice without an `id` gets its letter by position: A, B, C…
+- **The answer:** the first one present is used.
+  1. `correctChoiceIds`
+  2. `correctChoiceId`
+  3. `answer`
+  4. `"correct": true` on the choices
+
+  Each value can be a choice id, a letter (`"B"`, `"A, C"`, `["A", "C"]`) or the exact choice text. More than one correct answer makes the question select-all-that-apply.
+- **`id`:** optional.
+  - When it's missing, one is made from the stem and choices, so importing the same file again updates the questions instead of duplicating them.
+  - When you do give ids, keep each one unique across **all** your files: an id reused for a different question replaces the older one.
+- **`rationale`** (or `explanation`): the general explanation shown after answering. Each choice can also have its own `rationale`.
+  - After answering, those appear under the general one, marked Correct, Incorrect or Your answer.
+  - In Review, Browse and Flashcards they appear beside the choice.
+- **Optional:**
+  - `subjectName` / `subject`
+  - `topicName` / `topic`
+  - `tags`
+  - `difficulty`: any label
+  - `isSata`
+  - `lastSeenAt`: on re-import, an older copy doesn't replace a newer one
+- **`lockOrder`:** `true` keeps the choices in the written order even with shuffling on. When it's missing, the order is kept automatically if a choice says something like "All of the above", "None of these", "Both A and B" or "Neither A nor B". `false` always allows shuffling.
+
+### The import report
+After each import, **Library → Last import** shows:
+- What was added, updated and skipped, with the reason for each skip.
+- **Ids used for a different question:** which copy was kept and which was dropped.
+  - Two copies count as the same question if either the stem or the set of choices still matches. A fixed typo, a new rationale or a corrected key is an update, not a clash.
+- **Lookalikes:** questions identical to one already loaded under another id.
+
+### Checking a file while you write it
+In VS Code, with the object form, add `"$schema": "../schema.json"` (the path from your file to `schema.json`). You then get autocomplete, descriptions and error underlines:
+```json
+{ "$schema": "../schema.json", "questions": [ … ] }
+```
+For plain-array files, map them in VS Code settings instead: `"json.schemas": [{ "fileMatch": ["*questions*.json"], "url": "./reviewer/schema.json" }]`.
+
+## Formatting rationales
+Rationales (the general one and each choice's) support Markdown and simple HTML. In JSON, a line break is written `\n`.
+
+| Write | Shows as |
+|---|---|
+| `\n` | Line break |
+| `\n\n` | New paragraph |
+| `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`, `` `code` `` | Inline styles |
+| `- item` or `1. item` on their own lines (indent 2 spaces to nest) | Lists |
+| `> text` | Quote |
+| `### Heading`, `---` | Small heading, divider |
+| `\| A \| B \|` then `\|---\|---\|` | Table |
+| `[text](https://…)` | Link (opens in a new tab) |
+| `<b>`, `<i>`, `<u>`, `<sub>`, `<sup>`, `<br>`, `<mark>`, `<ul><li>`, `<table>` … | The same as HTML |
+
+Example:
+```json
+"rationale": "**Phenidone** builds the gray tones.\n\nKey points:\n- Phenidone: fast, grays\n- Hydroquinone: slow, blacks"
+```
+- Scripts, styles and event attributes (`onclick`…) are removed, and links must be `http(s)` or `mailto`. Images work: see [Images](#images).
+- To show a literal `*`, `_` or `#`, write `\\*` in JSON.
+- A `<` that isn't one of the tags above shows as text, so `a < b` is fine.
+- Stems and choices aren't formatted: they keep their line breaks and LaTeX only.
+
+## Images
+Questions, choices and rationales can show images. Tap a question or rationale image to see it full screen.
+
+### Where to put them
+| In the JSON | Shows |
+|---|---|
+| `"imageUrl": "images/xray-12.png"` (with `"imageAlt"`) on the question | Under the stem |
+| `"images": ["a.png", { "src": "b.png", "alt": "…" }]` | Several, under the stem |
+| `"imageUrl": "…"` on a choice (its `"text"` can be empty) | Inside the choice |
+| `<img src="a.png">` or `![alt](a.png)` inside a stem or choice text | Moved under the stem or into the choice |
+| `![alt](a.png)` or `<img src="a.png">` in a rationale | Inside the rationale, where it's written |
+
+`image` works the same as `imageUrl`.
+
+### What an image address can be
+- **A file name or relative path**, like `xray-12.png` or `images/xray-12.png`.
+  - Load the image files in the Library along with the JSON: select them together, drop the whole folder, or use **Choose a folder**.
+  - They're saved on the device, so they work offline from then on.
+  - The app matches the full path first, then the end of the path, then just the file name. Keep file names unique across your banks.
+- **A web address** (`https://…`).
+  - On import, the app saves a copy for offline use if the host allows it.
+  - If the host doesn't allow it, the image only shows with a connection, and the Library says so. Download those images and load them as files to use them offline.
+- **A `data:image/…` URI.** It's embedded in the JSON, so it works anywhere with no extra files. Best for small images, since it makes the JSON bigger.
+
+### When something's missing
+- **On the question:** a placeholder names the file ("Image not loaded: images/xray-12.png").
+- **In the Library:** the **Images** card lists every missing file. Add them at any time and the questions pick them up; there's no need to re-import the JSON.
+- **Remove saved images** (in that card) frees the space. **Remove all questions** removes the images too.
+
+Each address keeps its own data, images included (see [Your data doesn't move between addresses](#your-data-doesnt-move-between-addresses)).
+
 ## Math (LaTeX)
 Stems, choices and rationales can contain LaTeX. It's rendered with the bundled KaTeX, so no connection is needed.
 
@@ -138,4 +244,5 @@ Open copies then download the new version in the background and show **"A new ve
 | `icons/` | App icons: SVG, PNG 192/512, maskable, Apple touch, favicon |
 | `fonts/` | Plus Jakarta Sans, Space Grotesk, Geist Mono (Latin subsets, OFL) |
 | `vendor/katex/` | KaTeX 0.19.1 (MIT) for math: script, stylesheet and fonts, so LaTeX works offline |
-| `sample/` | A sample question file for trying it out (one item uses LaTeX) |
+| `schema.json` | JSON Schema for question files (editor autocomplete and checking) |
+| `sample/` | `sample-questions.json` (an export, one item uses LaTeX), `handwritten-example.json` (every hand-written feature) and `images/` (the image it uses) |

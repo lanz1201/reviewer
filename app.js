@@ -9,7 +9,7 @@
   var KEYS = {
     bank: 'rv-bank-v1', files: 'rv-files-v1', progress: 'rv-progress-v1',
     prefs: 'rv-prefs-v1', setup: 'rv-setup-v1', meta: 'rv-meta-v1',
-    reports: 'rv-reports-v1', daily: 'rv-daily-v1'
+    reports: 'rv-reports-v1', daily: 'rv-daily-v1', studied: 'rv-studied-v1'
   };
   function load(key, fallback) {
     try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
@@ -26,33 +26,44 @@
   var daily = Object.assign({ history: {}, today: null }, load(KEYS.daily, {})); // history: date -> { right, total }
   function saveReports() { save(KEYS.reports, reports); }
   function saveDaily() { save(KEYS.daily, daily); }
+  var studied = load(KEYS.studied, {});                // id -> time marked as studied (Study mode)
+  function saveStudied() { save(KEYS.studied, studied); }
   var prefs = Object.assign({ theme: 'dark', reduceMotion: false, shuffle: true, examDate: '', passMark: 75, sound: true, haptics: true, skipReported: false }, load(KEYS.prefs, {}));
 
   // Question bank: IndexedDB, with localStorage as a fallback ---------------
-  var DB_NAME = 'offline-reviewer', DB_STORE = 'questions';
+  var DB_NAME = 'offline-reviewer', DB_STORE = 'questions', IMG_STORE = 'images';
   var db = null;
   function openDB() {
     return new Promise(function (resolve, reject) {
       if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
       var req;
-      try { req = indexedDB.open(DB_NAME, 1); } catch (e) { reject(e); return; }
-      req.onupgradeneeded = function () { req.result.createObjectStore(DB_STORE, { keyPath: 'id' }); };
-      req.onsuccess = function () { resolve(req.result); };
+      try { req = indexedDB.open(DB_NAME, 2); } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () {
+        var d = req.result;
+        if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE, { keyPath: 'id' });
+        if (!d.objectStoreNames.contains(IMG_STORE)) d.createObjectStore(IMG_STORE, { keyPath: 'key' });
+      };
+      req.onsuccess = function () {
+        var d = req.result;
+        d.onversionchange = function () { d.close(); toast('Reviewer was updated in another tab. Reload this one.'); };
+        resolve(d);
+      };
       req.onerror = function () { reject(req.error); };
-      req.onblocked = function () { reject(new Error('IndexedDB blocked')); };
+      // An older copy open in another tab holds the database: wait for it rather than open an empty bank.
+      req.onblocked = function () { toast('Close other Reviewer tabs or windows to finish updating.'); };
     });
   }
-  function idbAll() {
+  function idbAll(store) {
     return new Promise(function (resolve, reject) {
-      var r = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).getAll();
+      var r = db.transaction(store || DB_STORE, 'readonly').objectStore(store || DB_STORE).getAll();
       r.onsuccess = function () { resolve(r.result || []); };
       r.onerror = function () { reject(r.error); };
     });
   }
-  function idbWrite(fn) {
+  function idbWrite(fn, store) {
     return new Promise(function (resolve, reject) {
-      var tx = db.transaction(DB_STORE, 'readwrite');
-      fn(tx.objectStore(DB_STORE));
+      var tx = db.transaction(store || DB_STORE, 'readwrite');
+      fn(tx.objectStore(store || DB_STORE));
       tx.oncomplete = function () { resolve(); };
       tx.onerror = function () { reject(tx.error); };
       tx.onabort = function () { reject(tx.error); };
@@ -71,6 +82,7 @@
       var all = await idbAll();
       bank = {};
       all.forEach(function (q) { bank[q.id] = q; });
+      try { (await idbAll(IMG_STORE)).forEach(function (r) { images[r.key] = r; }); } catch (e) { /* images are optional */ }
     } catch (e) {
       db = null; bank = legacy || {};
     }
@@ -89,6 +101,119 @@
     save(KEYS.files, files);
     try { localStorage.removeItem(KEYS.bank); } catch (e) { /* ignore */ }
     return db ? idbWrite(function (st) { st.clear(); }).catch(function () {}) : Promise.resolve();
+  }
+
+  // Images -------------------------------------------------------------------
+  // A question refers to an image by web address, data: URI, or file name / relative path
+  // ("xray-12.png", "images/xray-12.png"). Image files loaded in the Library (with the JSON, or as
+  // a folder) are kept in IndexedDB under their lower-cased path, and found by full path, then by
+  // the end of the path, then by file name. Web images are also saved there when their host allows.
+  var images = {};      // key -> { key, name, blob, type, at }
+  var imageUrls = {};   // key -> object URL (made on first use)
+  var IMG_EXT = /\.(png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i;
+  function isImageFile(f) { return /^image\//.test(f.type || '') || IMG_EXT.test(f.name || ''); }
+  function isRemote(src) { return /^https?:\/\//i.test(src); }
+  function isData(src) { return /^data:image\//i.test(src); }
+  // Only web, data: and plain relative references are allowed (no javascript:, file:, blob: …).
+  function safeImageRef(src) {
+    src = str(src);
+    if (!src) return '';
+    if (isRemote(src) || isData(src)) return src;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(src) && !/^[a-z]:[\\/]/i.test(src)) return '';
+    return src;
+  }
+  function localKey(path) {
+    var p = String(path).split(/[?#]/)[0].replace(/\\/g, '/');
+    try { p = decodeURIComponent(p); } catch (e) { /* keep as written */ }
+    return p.replace(/^[a-z]:\//i, '').replace(/^(\.\/|\/)+/, '').toLowerCase();
+  }
+  function baseName(p) { return p.slice(p.lastIndexOf('/') + 1); }
+  function findImage(src) {
+    if (images[src]) return images[src];
+    if (isRemote(src) || isData(src)) return null;
+    var k = localKey(src);
+    if (images[k]) return images[k];
+    var keys = Object.keys(images), tail = '/' + k, name = baseName(k), hit = null;
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (isRemote(key)) continue;
+      if (key.slice(-tail.length) === tail) return images[key];
+      if (!hit && baseName(key) === name) hit = images[key];
+    }
+    return hit;
+  }
+  // Returns a usable src, or '' when a local image hasn't been loaded.
+  function imageSrc(src) {
+    if (!src) return '';
+    var rec = findImage(src);
+    if (rec) {
+      if (!imageUrls[rec.key]) imageUrls[rec.key] = URL.createObjectURL(rec.blob);
+      return imageUrls[rec.key];
+    }
+    return isRemote(src) || isData(src) ? src : '';
+  }
+  function putImages(recs) {
+    recs.forEach(function (r) {
+      if (imageUrls[r.key]) { URL.revokeObjectURL(imageUrls[r.key]); delete imageUrls[r.key]; }
+      images[r.key] = r;
+    });
+    mdCache.clear();
+    if (!db || !recs.length) return Promise.resolve();
+    return idbWrite(function (st) { recs.forEach(function (r) { st.put(r); }); }, IMG_STORE)
+      .catch(function (e) { toast('Could not save images on this device (' + ((e && e.name) || 'error') + ')'); });
+  }
+  function clearImages() {
+    Object.keys(imageUrls).forEach(function (k) { URL.revokeObjectURL(imageUrls[k]); });
+    images = {}; imageUrls = {}; mdCache.clear();
+    return db ? idbWrite(function (st) { st.clear(); }, IMG_STORE).catch(function () {}) : Promise.resolve();
+  }
+  // Every image reference in a question: its own, its choices', and any in its rationales.
+  var MD_IMG_REF = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)|<img\b[^>]*?\bsrc\s*=\s*(["'])(.*?)\2/gi;
+  function imageRefs(q) {
+    var out = [];
+    (q.images || []).forEach(function (im) { out.push(im.src); });
+    q.choices.forEach(function (c) { if (c.image) out.push(c.image.src); });
+    [q.rationale].concat(q.choices.map(function (c) { return c.why || ''; })).forEach(function (t) {
+      if (!t) return;
+      t.replace(MD_IMG_REF, function (_, a, q2, b) { var s = safeImageRef(a || b); if (s) out.push(s); return _; });
+    });
+    return out;
+  }
+  // Library summary: images loaded, local ones still missing, web ones not saved for offline.
+  function imageStatus() {
+    var missing = {}, online = {}, used = 0;
+    bankList().forEach(function (q) {
+      imageRefs(q).forEach(function (src) {
+        used++;
+        if (isData(src) || findImage(src)) return;
+        if (isRemote(src)) online[src] = 1; else missing[localKey(src)] = (missing[localKey(src)] || 0) + 1;
+      });
+    });
+    return { stored: Object.keys(images).length, used: used, missing: Object.keys(missing), online: Object.keys(online) };
+  }
+  // Save web images into the device store so they work offline. Hosts that don't allow it
+  // (no CORS) keep working online only.
+  var fetchingImages = false;
+  async function saveWebImages(urls) {
+    if (fetchingImages || !urls.length || !navigator.onLine) return;
+    fetchingImages = true;
+    var saved = 0, i = 0;
+    async function worker() {
+      while (i < urls.length) {
+        var url = urls[i++];
+        try {
+          var res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+          if (!res.ok) continue;
+          var blob = await res.blob();
+          if (!/^image\//.test(blob.type) && !IMG_EXT.test(url.split(/[?#]/)[0])) continue;
+          await putImages([{ key: url, name: baseName(url.split(/[?#]/)[0]), blob: blob, type: blob.type, at: Date.now() }]);
+          saved++;
+        } catch (e) { /* blocked or offline: stays online-only */ }
+      }
+    }
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    fetchingImages = false;
+    if (saved) { toast('Saved ' + plural(saved, 'web image') + ' for offline use'); render(); }
   }
   function saveProgress() { save(KEYS.progress, progress); }
   function savePrefs() { save(KEYS.prefs, prefs); }
@@ -117,6 +242,12 @@
   };
 
   var ICONS = {
+    study: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+    search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+    eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+    checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    circle: '<circle cx="12" cy="12" r="10"/>',
     flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
     calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
     target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
@@ -135,6 +266,7 @@
     left: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
     bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
     file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+    image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
     layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>'
@@ -292,6 +424,254 @@
     });
     return frag;
   }
+  // Rationales: Markdown plus a safe subset of HTML, with LaTeX. Math is cut out first (so _ and *
+  // inside it are left alone), the rest becomes HTML, and that HTML is rebuilt through an allowlist:
+  // unknown tags are unwrapped, every attribute is dropped except a few checked ones, links must be
+  // http(s) or mailto. Single line breaks stay line breaks; a blank line starts a new paragraph.
+  var MD_ALLOWED = 'b strong i em u s del ins sub sup br p ul ol li code pre mark small kbd blockquote h1 h2 h3 h4 h5 h6 hr span div table thead tbody tr th td a img'.split(' ');
+  var MD_DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, TEMPLATE: 1, SVG: 1, MATH: 1, NOSCRIPT: 1, TEXTAREA: 1, TITLE: 1, SELECT: 1, BUTTON: 1, FORM: 1, INPUT: 1 };
+  var MD_TAG = new RegExp('<\\/?(?:' + MD_ALLOWED.join('|') + ')\\b(?:[^<>"\']|"[^"]*"|\'[^\']*\')*\\/?>', 'gi');
+  var MD_BLOCK_HTML = /^<(?:p|div|ul|ol|table|blockquote|pre|h[1-6]|hr)\b/i;
+  var MD_LIST = /^(\s*)([-*+•]|\d{1,3}[.)])\s+(.*)$/;
+  var MD_HR = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
+  var MD_HEAD = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+  var MD_TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+  function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function mdInline(s) {
+    var stash = [];
+    function keep(html) { stash.push(html); return '' + (stash.length - 1) + ''; }
+    s = s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, function (_, t, code) { return keep('<code>' + escHtml(code.trim()) + '</code>'); });
+    s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~<>=^])/g, function (_, c) { return keep(escHtml(c)); });
+    s = s.replace(/!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g, function (_, alt, src) {
+      return keep('<img src="' + escHtml(src) + '" alt="' + escHtml(alt) + '">');
+    });
+    s = s.replace(MD_TAG, function (tag) { return keep(tag); });
+    s = s.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    s = s.replace(/\[([^\]\n]+)\]\(\s*([^)\s]+)\s*\)/g, function (all, text, url) {
+      return /^(https?:|mailto:)/i.test(url) ? keep('<a href="' + escHtml(url) + '">') + text + keep('</a>') : text;
+    });
+    s = s.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?!\w)/g, '$1<strong>$2</strong>')
+      .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, '$1<em>$2</em>')
+      .replace(/(^|[^\w])_(?=[^\s_])([^_\n]*?[^\s_])_(?!\w)/g, '$1<em>$2</em>')
+      .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>')
+      .replace(/==(?=\S)([\s\S]*?\S)==/g, '<mark>$1</mark>')
+      .replace(/\n/g, '<br>');
+    return s.replace(/(\d+)/g, function (_, k) { return stash[+k]; });
+  }
+  function mdBlocks(lines) {
+    var out = [], i = 0, n = lines.length;
+    function isStart(l, k) {
+      return MD_HEAD.test(l) || MD_HR.test(l) || /^\s*>/.test(l) || /^\s*```/.test(l) || MD_LIST.test(l) ||
+        (l.indexOf('|') !== -1 && k + 1 < n && lines[k + 1].indexOf('|') !== -1 && MD_TABLE_RULE.test(lines[k + 1]));
+    }
+    while (i < n) {
+      var line = lines[i], m;
+      if (!line.trim()) { i++; continue; }
+      if (/^\s*```/.test(line)) {
+        var code = []; i++;
+        while (i < n && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+        i++; out.push('<pre><code>' + escHtml(code.join('\n')) + '</code></pre>'); continue;
+      }
+      if ((m = MD_HEAD.exec(line))) { var lv = Math.min(6, m[1].length + 3); out.push('<h' + lv + '>' + mdInline(m[2]) + '</h' + lv + '>'); i++; continue; }
+      if (MD_HR.test(line)) { out.push('<hr>'); i++; continue; }
+      if (/^\s*>/.test(line)) {
+        var quote = [];
+        while (i < n && lines[i].trim() && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ''));
+        out.push('<blockquote>' + mdBlocks(quote) + '</blockquote>'); continue;
+      }
+      if (MD_LIST.test(line)) { var list = mdList(lines, i); out.push(list.html); i = list.i; continue; }
+      if (line.indexOf('|') !== -1 && i + 1 < n && lines[i + 1].indexOf('|') !== -1 && MD_TABLE_RULE.test(lines[i + 1])) {
+        var t = mdTable(lines, i); out.push(t.html); i = t.i; continue;
+      }
+      var para = [];
+      while (i < n && lines[i].trim() && !(para.length && isStart(lines[i], i))) para.push(lines[i++].trim());
+      var text = para.join('\n');
+      // A paragraph that opens with a block tag (<table>, <ul>…) is HTML as written; the sanitizer still applies.
+      out.push(MD_BLOCK_HTML.test(text) ? text : '<p>' + mdInline(text) + '</p>');
+    }
+    return out.join('');
+  }
+  function mdList(lines, i) {
+    var first = MD_LIST.exec(lines[i]), base = first[1].length, ordered = /\d/.test(first[2]);
+    var items = [], n = lines.length;
+    while (i < n) {
+      var l = lines[i], m = MD_LIST.exec(l);
+      if (!l.trim()) {
+        var j = i + 1; while (j < n && !lines[j].trim()) j++;
+        var mm = j < n && MD_LIST.exec(lines[j]);
+        if (mm && mm[1].length >= base && /\d/.test(mm[2]) === ordered) { i = j; continue; }
+        break;
+      }
+      if (m) {
+        var ind = m[1].length;
+        if (ind < base) break;
+        if (ind >= base + 2 && items.length) { var sub = mdList(lines, i); items[items.length - 1].subs.push(sub.html); i = sub.i; continue; }
+        if (/\d/.test(m[2]) !== ordered) break;
+        items.push({ text: [m[3]], subs: [], num: parseInt(m[2], 10) }); i++; continue;
+      }
+      // An indented line continues the item; an unindented one ends the list.
+      if (items.length && /^\s+\S/.test(l) && !MD_HEAD.test(l)) { items[items.length - 1].text.push(l.trim()); i++; continue; }
+      break;
+    }
+    var start = ordered && items[0].num > 1 ? ' start="' + items[0].num + '"' : '';
+    var tag = ordered ? 'ol' : 'ul';
+    return { i: i, html: '<' + tag + start + '>' + items.map(function (it) {
+      return '<li>' + mdInline(it.text.join('\n')) + it.subs.join('') + '</li>';
+    }).join('') + '</' + tag + '>' };
+  }
+  function mdTable(lines, i) {
+    function cells(l) { return l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); }); }
+    var head = cells(lines[i]), align = cells(lines[i + 1]).map(function (c) {
+      return /^:-+:$/.test(c) ? 'center' : /-+:$/.test(c) ? 'right' : /^:-+/.test(c) ? 'left' : '';
+    });
+    function row(cs, tag) {
+      return '<tr>' + head.map(function (_, k) {
+        return '<' + tag + (align[k] ? ' align="' + align[k] + '"' : '') + '>' + mdInline(cs[k] || '') + '</' + tag + '>';
+      }).join('') + '</tr>';
+    }
+    var body = []; i += 2;
+    while (i < lines.length && lines[i].trim() && lines[i].indexOf('|') !== -1) body.push(row(cells(lines[i++]), 'td'));
+    return { i: i, html: '<table><thead>' + row(head, 'th') + '</thead><tbody>' + body.join('') + '</tbody></table>' };
+  }
+  function mdSanitize(node, math) {
+    Array.prototype.slice.call(node.childNodes).forEach(function (el) {
+      if (el.nodeType === 3) {
+        if (!/[]/.test(el.data)) return;
+        var frag = document.createDocumentFragment();
+        el.data.split(/([]\d+)/).forEach(function (part) {
+          var mm = /^[](\d+)$/.exec(part);
+          if (!mm) { if (part) frag.appendChild(document.createTextNode(part)); return; }
+          var mt = math[+mm[1]], span = document.createElement('span');
+          span.className = 'rl-math' + (mt.display ? ' rl-math-display' : '');
+          try { span.innerHTML = renderTex(mt.tex, mt.display); } catch (e) { span.textContent = mt.tex; }
+          frag.appendChild(span);
+        });
+        el.replaceWith(frag);
+        return;
+      }
+      if (el.nodeType !== 1) { el.remove(); return; }
+      var tag = el.tagName;
+      if (MD_DROP[tag]) { el.remove(); return; }
+      mdSanitize(el, math);
+      if (MD_ALLOWED.indexOf(tag.toLowerCase()) === -1) { el.replaceWith.apply(el, Array.prototype.slice.call(el.childNodes)); return; }
+      var imgRef = tag === 'IMG' ? safeImageRef(el.getAttribute('src') || '') : '';
+      Array.prototype.slice.call(el.attributes).forEach(function (a) {
+        var name = a.name.toLowerCase(), v = a.value.trim(), ok = false;
+        if (tag === 'A' && name === 'href') ok = /^(https?:|mailto:)/i.test(v);
+        else if (tag === 'OL' && name === 'start') ok = /^\d{1,4}$/.test(v);
+        else if ((tag === 'TD' || tag === 'TH') && (name === 'colspan' || name === 'rowspan')) ok = /^\d{1,2}$/.test(v);
+        else if ((tag === 'TD' || tag === 'TH') && name === 'align') ok = /^(left|center|right)$/i.test(v);
+        else if (tag === 'IMG' && (name === 'alt' || name === 'width' && /^\d{1,4}$/.test(v))) ok = true;
+        if (!ok) el.removeAttribute(a.name);
+      });
+      if (tag === 'IMG') {
+        var ref = imgRef;
+        var real = ref && imageSrc(ref);
+        var isWeb = ref && (isRemote(ref) || isData(ref));
+        if (!real) { el.replaceWith(imgMissing(ref || 'image', ref ? 'Image not loaded' : 'Image address not allowed')); return; }
+        el.setAttribute('src', real); el.setAttribute('loading', 'lazy'); el.setAttribute('decoding', 'async');
+        el.setAttribute('data-zoom', '1'); el.setAttribute('class', 'md-img');
+        if (isWeb) el.setAttribute('data-ref', ref);
+        return;
+      }
+      if (tag === 'A') {
+        if (!el.hasAttribute('href')) { el.replaceWith.apply(el, Array.prototype.slice.call(el.childNodes)); return; }
+        el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer');
+      }
+    });
+  }
+  var mdCache = new Map();
+  function richBlock(s, cls) {
+    s = s == null ? '' : String(s);
+    var tpl = mdCache.get(s);
+    if (!tpl) {
+      var math = [], src = s;
+      if (window.katex && /[$\\]/.test(s)) {
+        src = splitMath(s).map(function (part) {
+          if (part.text != null) return part.text;
+          math.push(part);
+          return (part.display ? '' : '') + (math.length - 1) + '';
+        }).join('');
+        // A display equation is its own block: drop a single line break right next to it.
+        src = src.replace(/([^\n])[ \t]*\n[ \t]*(?=)/g, '$1').replace(/(\d+)[ \t]*\n(?![ \t]*\n)/g, '$1');
+      }
+      tpl = document.createElement('template');
+      tpl.innerHTML = mdBlocks(src.replace(/\r\n?/g, '\n').split('\n'));
+      mdSanitize(tpl.content, math);
+      if (mdCache.size > 600) mdCache.clear();
+      mdCache.set(s, tpl);
+    }
+    return h('div', { class: 'md' + (cls ? ' ' + cls : '') }, tpl.content.cloneNode(true));
+  }
+  // Images: spans only, so they can sit inside a choice <button>. A local image that hasn't been
+  // loaded, or one that fails (offline web image), shows a labelled placeholder instead.
+  function imgMissing(src, why) {
+    var name = isRemote(src) ? src.replace(/^https?:\/\//i, '').split(/[?#]/)[0] : isData(src) ? 'embedded image' : src;
+    return h('span', { class: 'img-missing', role: 'img', 'aria-label': why + ': ' + name },
+      icon('image'), h('span', { class: 'grow' }, h('span', { class: 'img-missing-t' }, why), h('span', { class: 'img-missing-n mono' }, snippet(name, 60))));
+  }
+  function imgEl(im, opts) {
+    opts = opts || {};
+    var src = imageSrc(im.src);
+    if (!src) return h('span', { class: 'q-img' + (opts.cls ? ' ' + opts.cls : '') }, imgMissing(im.src, 'Image not loaded'));
+    var img = h('img', { src: src, alt: im.alt || '', loading: 'lazy', decoding: 'async', 'data-zoom': opts.zoom ? '1' : null,
+      title: opts.zoom ? 'Tap to enlarge' : null });
+    var wrap = h('span', { class: 'q-img' + (opts.cls ? ' ' + opts.cls : '') + (opts.zoom ? ' zoomable' : '') }, img);
+    img.addEventListener('error', function () {
+      wrap.replaceChildren(imgMissing(im.src, isRemote(im.src) && !navigator.onLine ? 'Image needs a connection' : 'Image couldn’t load'));
+    });
+    return wrap;
+  }
+  function imagesBlock(list, opts) {
+    if (!list || !list.length) return null;
+    return h('span', { class: 'q-images' }, list.map(function (im) { return imgEl(im, Object.assign({ zoom: true }, opts)); }));
+  }
+  function openLightbox(src, alt) {
+    var dlg = h('dialog', { class: 'lightbox', 'aria-label': alt || 'Image' },
+      h('img', { src: src, alt: alt || '' }),
+      h('button', { type: 'button', class: 'btn btn-ghost btn-icon lightbox-x', 'aria-label': 'Close' }, icon('x')),
+      alt ? h('p', { class: 'lightbox-cap' }, alt) : null);
+    dlg.addEventListener('click', function () { dlg.close(); });
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  }
+  // Tap any zoomable image (question images, rationale images) to see it full screen.
+  document.addEventListener('click', function (e) {
+    var img = e.target && e.target.closest && e.target.closest('img[data-zoom]');
+    if (!img || img.closest('dialog.lightbox')) return;
+    e.preventDefault(); e.stopPropagation();
+    openLightbox(img.currentSrc || img.src, img.alt);
+  }, true);
+  // Rationale images come from a cached template, so their load errors are caught here.
+  document.addEventListener('error', function (e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList.contains('md-img')) return;
+    var ref = img.getAttribute('data-ref') || '';
+    img.replaceWith(imgMissing(ref || 'image', isRemote(ref) && !navigator.onLine ? 'Image needs a connection' : 'Image couldn’t load'));
+  }, true);
+  // The "Why" card: the general rationale, plus (with opts.choices) each choice's own explanation,
+  // lettered in the order the choices were shown.
+  function whyBox(q, opts) {
+    opts = opts || {};
+    var order = opts.order || q.choices.map(function (c) { return c.id; });
+    var picked = opts.picked || [];
+    var byId = {}; q.choices.forEach(function (c) { byId[c.id] = c; });
+    var notes = opts.choices ? order.map(function (cid, i) { return { ch: byId[cid], i: i }; }).filter(function (x) { return x.ch && x.ch.why; }) : [];
+    if (!q.rationale && !notes.length) return null;
+    return h('div', { class: 'why' + (opts.fresh ? ' fresh' : '') },
+      h('div', { class: 'why-head' }, icon('bulb'), 'Why'),
+      q.rationale ? richBlock(q.rationale) : null,
+      notes.length ? h('div', { class: 'why-choices' }, notes.map(function (x) {
+        var ok = q.correct.indexOf(x.ch.id) !== -1, mine = picked.indexOf(x.ch.id) !== -1;
+        return h('div', { class: 'why-choice' + (mine ? ' mine' : ''), 'data-verdict': ok ? 'correct' : 'incorrect' },
+          h('span', { class: 'why-letter mono' }, LETTERS[x.i] || x.i + 1),
+          h('div', { class: 'grow' },
+            h('div', { class: 'why-choice-label' }, ok ? 'Correct' : 'Incorrect', mine ? ' · your answer' : ''),
+            richBlock(x.ch.why)));
+      })) : null);
+  }
   function icon(name, cls) {
     return h('span', { class: 'icon' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true',
       svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>' });
@@ -383,52 +763,186 @@
     }
     return [];
   }
+  // 53-bit FNV-style string hash, base 36. Used for generated ids and content signatures.
+  function hash(s) {
+    var h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  function firstOf(raw, keys) {
+    for (var i = 0; i < keys.length; i++) if (raw[keys[i]] != null && raw[keys[i]] !== '') return raw[keys[i]];
+    return null;
+  }
+  // Choices whose wording points at other choices by position, so shuffling would break them.
+  var ORDER_WORDS = /\b(all|none|both|neither|either|any)\s+of\s+(the\s+)?(above|following|these|preceding|choices|options)\b/i;
+  var ORDER_LETTERS = /\b(?:[Bb]oth|[Nn]either|[Ee]ither|[Oo]nly)\s+[A-H]\b|\b[A-H]\s*(?:,\s*[A-H]\s*)*,?\s*(?:and|or|AND|OR|&)\s*[A-H]\b/;
+  function orderBound(text) { return ORDER_WORDS.test(text) || ORDER_LETTERS.test(text); }
+  // { src, alt } from "url", { url|src|imageUrl|path, alt }, or null.
+  function imageOf(v, alt) {
+    if (v == null || v === '') return null;
+    var src = typeof v === 'object' ? firstOf(v, ['src', 'url', 'imageUrl', 'path', 'href']) : v;
+    src = safeImageRef(src);
+    if (!src) return null;
+    var a = str(typeof v === 'object' ? firstOf(v, ['alt', 'imageAlt', 'caption']) : null) || str(alt);
+    return a ? { src: src, alt: a } : { src: src };
+  }
+  // Pulls <img src> tags and ![alt](src) out of plain text (stems and choices aren't formatted).
+  function takeImages(text, into) {
+    return String(text).replace(/<img\b[^>]*>/gi, function (tag) {
+      var m = /\bsrc\s*=\s*(["'])(.*?)\1/i.exec(tag) || /\bsrc\s*=\s*([^\s>]+)/i.exec(tag);
+      var a = /\balt\s*=\s*(["'])(.*?)\1/i.exec(tag);
+      var im = m && imageOf(m[2] != null ? m[2] : m[1], a && a[2]);
+      if (im) into.push(im);
+      return '\u0007';
+    }).replace(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g, function (_, a, src) {
+      var im = imageOf(src, a);
+      if (im) into.push(im);
+      return '\u0007';
+    }).replace(/[ \t]*\u0007+[ \t]*/g, ' ').trim();
+  }
   function normalize(raw) {
-    if (!raw || typeof raw !== 'object') return { skip: 'Not a question object' };
-    var id = str(raw.id), stem = str(raw.stem);
-    if (!id) return { skip: 'Missing id' };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { skip: 'Not a question object' };
+    var qImages = [];
+    [imageOf(raw.imageUrl, raw.imageAlt), imageOf(raw.image, raw.imageAlt)].forEach(function (im) { if (im) qImages.push(im); });
+    (Array.isArray(raw.images) ? raw.images : []).forEach(function (v) { var im = imageOf(v); if (im) qImages.push(im); });
+    var stem = takeImages(str(firstOf(raw, ['stem', 'question'])), qImages);
+    qImages = qImages.filter(function (im, i, arr) { return arr.findIndex(function (x) { return x.src === im.src; }) === i; });
+    if (!stem && qImages.length) stem = 'Refer to the image.';
     if (!stem) return { skip: 'Missing stem' };
     if (raw.ngnLayout != null) return { skip: 'Next-gen (NGN) layout not supported' };
     if (raw.itemType && String(raw.itemType).toUpperCase() !== 'MCQ') return { skip: 'Item type "' + raw.itemType + '" not supported' };
-    var choices = (Array.isArray(raw.choices) ? raw.choices : [])
-      .filter(function (c) { return c && c.id != null && str(c.text); })
-      .map(function (c) { return { id: String(c.id), text: str(c.text) }; });
-    if (choices.length < 2) return { skip: 'Fewer than 2 choices' };
-    var correct = Array.isArray(raw.correctChoiceIds) && raw.correctChoiceIds.length
-      ? raw.correctChoiceIds.map(String)
-      : (raw.correctChoiceId != null ? [String(raw.correctChoiceId)] : []);
-    correct = correct.filter(function (cid, i, arr) {
-      return arr.indexOf(cid) === i && choices.some(function (c) { return c.id === cid; });
+
+    // Choices: objects ({ id, text, rationale, correct }) or plain strings. Missing ids become A, B, C…
+    // by position. Letters used in "answer" always count positions in the file as written.
+    var rawChoices = Array.isArray(raw.choices) ? raw.choices : [];
+    var choices = [], used = {}, byLetter = {}, flagged = [];
+    rawChoices.forEach(function (c, i) {
+      var o = typeof c === 'string' || typeof c === 'number' ? { text: c } : c;
+      if (!o || typeof o !== 'object') return;
+      var found = [];
+      var text = takeImages(str(o.text), found);
+      var image = imageOf(o.imageUrl, o.imageAlt) || imageOf(o.image, o.imageAlt) || found[0] || null;
+      if (!text && !image) return;
+      var cid = str(o.id) || str(o.label) || LETTERS[i] || String(i + 1);
+      while (used[cid]) cid += '′';
+      used[cid] = 1;
+      var ch = { id: cid, text: text };
+      if (image) ch.image = image;
+      var why = str(firstOf(o, ['rationale', 'explanation', 'why']));
+      if (why) ch.why = why;
+      choices.push(ch);
+      if (LETTERS[i]) byLetter[LETTERS[i]] = cid;
+      if (o.correct === true || o.isCorrect === true) flagged.push(cid);
     });
+    if (choices.length < 2) return { skip: 'Fewer than 2 choices' };
+
+    // Correct answer, first source present wins: correctChoiceIds, correctChoiceId, answer, choice flags.
+    // Each value may be a choice id, a letter (A, B…) or the exact choice text.
+    function resolve(v) {
+      var t = str(v);
+      if (!t) return null;
+      if (used[t]) return t;
+      var L = t.toUpperCase().replace(/[.)]$/, '');
+      if (/^[A-Z]$/.test(L) && byLetter[L]) return byLetter[L];
+      var low = t.toLowerCase();
+      for (var i = 0; i < choices.length; i++) if (choices[i].text.toLowerCase() === low) return choices[i].id;
+      return null;
+    }
+    function tokens(v) {
+      if (Array.isArray(v)) return v;
+      var s = str(v);
+      // "A, C" or "A C" or "A;C": several letters in one string.
+      if (/^[A-Za-z][.)]?(\s*[,;\s]\s*[A-Za-z][.)]?)+$/.test(s)) return s.split(/[,;\s]+/).filter(Boolean);
+      return [v];
+    }
+    var source = Array.isArray(raw.correctChoiceIds) && raw.correctChoiceIds.length ? raw.correctChoiceIds
+      : raw.correctChoiceId != null && raw.correctChoiceId !== '' ? [raw.correctChoiceId]
+      : firstOf(raw, ['answer', 'answers', 'correct', 'correctAnswer']);
+    var correct = source != null ? tokens(source).map(resolve) : flagged;
+    correct = correct.filter(function (cid, i, arr) { return cid && arr.indexOf(cid) === i; });
     if (!correct.length) return { skip: 'No valid correct answer' };
-    var tags = Array.isArray(raw.tags) ? raw.tags.map(str).filter(Boolean) : [];
-    return { item: {
+
+    var tags = Array.isArray(raw.tags) ? raw.tags.map(str).filter(Boolean) : (str(raw.tags) ? [str(raw.tags)] : []);
+    // Keep the written order: explicit lockOrder / shuffleChoices wins, otherwise detect
+    // "All of the above", "Both A and B" and the like.
+    var lock = raw.lockOrder === true || raw.shuffleChoices === false ? true
+      : raw.lockOrder === false || raw.shuffleChoices === true ? false
+      : choices.some(function (c) { return orderBound(c.text); });
+    // No id: derive one from the content, so importing the same file again updates instead of duplicating.
+    var id = str(raw.id) || 'h-' + hash(stem + qImages.map(function (im) { return '\u0003' + im.src; }).join('') + '\u0001' +
+      choices.map(function (c) { return c.text + (c.image ? '\u0003' + c.image.src : ''); }).join('\u0001'));
+    var item = {
       id: id, stem: stem, choices: choices, correct: correct,
       sata: raw.isSata === true || correct.length > 1,
-      rationale: str(raw.rationale),
-      subject: str(raw.subjectName) || 'Uncategorized',
-      topic: str(raw.topicName) || tags[0] || 'General',
+      rationale: str(firstOf(raw, ['rationale', 'explanation'])),
+      subject: str(firstOf(raw, ['subjectName', 'subject'])) || 'Uncategorized',
+      topic: str(firstOf(raw, ['topicName', 'topic'])) || tags[0] || 'General',
       difficulty: (str(raw.difficulty) || 'UNRATED').toUpperCase(),
-      lastSeenAt: str(raw.lastSeenAt)
-    } };
+      lastSeenAt: str(raw.lastSeenAt),
+      images: qImages,
+      lock: lock
+    };
+    return { item: item };
   }
+  // Two copies count as the same question if the stem or the set of choices still matches
+  // (so a fixed typo, a new rationale or a changed key is an update, not a clash).
+  function normText(s) { return String(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+  function stemSig(q) { return normText(q.stem) + (q.images || []).map(function (im) { return '\u0003' + im.src; }).join(''); }
+  function choiceSig(q) { return q.choices.map(function (c) { return normText(c.text) + (c.image ? '\u0003' + c.image.src : ''); }).sort().join('\u0001'); }
+  function sameQuestion(a, b) { return stemSig(a) === stemSig(b) || choiceSig(a) === choiceSig(b); }
+  function snippet(s, n) { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > (n || 90) ? s.slice(0, (n || 90) - 1) + '…' : s; }
   async function importFiles(fileList) {
-    var report = { added: 0, updated: 0, unchanged: 0, skipped: 0, reasons: {}, errors: [] };
-    var changed = [];
+    var report = { added: 0, updated: 0, unchanged: 0, skipped: 0, reasons: {}, errors: [],
+      clashes: [], repeats: 0, lookalikes: [], images: 0 };
+    // Image files first, so the questions that use them find them.
+    var imgFiles = [], dataFiles = [];
+    fileList.forEach(function (f) { (isImageFile(f) ? imgFiles : dataFiles).push(f); });
+    if (imgFiles.length) {
+      await putImages(imgFiles.map(function (f) {
+        var path = f.relPath || f.webkitRelativePath || f.name;
+        return { key: localKey(path), name: f.name, blob: f, type: f.type, at: Date.now() };
+      }));
+      report.images = imgFiles.length;
+    }
+    fileList = dataFiles;
+    var changed = [], seen = {};
+    // Lookalikes: same stem and same choices as a question already loaded under another id.
+    var bySig = {};
+    bankList().forEach(function (q) { bySig[stemSig(q) + '\u0002' + choiceSig(q)] = q.id; });
     for (var f = 0; f < fileList.length; f++) {
       var file = fileList[f];
       var data;
       try { data = parseText(await readFile(file)); }
       catch (e) { report.errors.push(file.name + ': not valid JSON'); continue; }
       var list = extractList(data), valid = 0;
-      list.forEach(function (raw) {
+      list.forEach(function (raw, pos) {
         var n = normalize(raw);
         if (n.skip) { report.skipped++; report.reasons[n.skip] = (report.reasons[n.skip] || 0) + 1; return; }
         valid++;
-        var prev = bank[n.item.id];
-        if (!prev) { bank[n.item.id] = n.item; changed.push(n.item); report.added++; }
-        else if ((n.item.lastSeenAt || '') >= (prev.lastSeenAt || '')) { bank[n.item.id] = n.item; changed.push(n.item); report.updated++; }
+        var item = n.item, prev = bank[item.id];
+        item.source = file.name;
+        var where = file.name + ' #' + (pos + 1);
+        if (seen[item.id]) report.repeats++;
+        // Same id, different question: one of them is about to be lost.
+        if (prev && !sameQuestion(prev, item)) {
+          var keepNew = (item.lastSeenAt || '') >= (prev.lastSeenAt || '');
+          report.clashes.push({ id: item.id, kept: keepNew ? where : (seen[item.id] || prev.source || 'earlier import'),
+            lost: keepNew ? (seen[item.id] || prev.source || 'earlier import') : where,
+            keptStem: snippet(keepNew ? item.stem : prev.stem), lostStem: snippet(keepNew ? prev.stem : item.stem) });
+        }
+        seen[item.id] = where;
+        var sig = stemSig(item) + '\u0002' + choiceSig(item);
+        if (bySig[sig] && bySig[sig] !== item.id && report.lookalikes.length < 50)
+          report.lookalikes.push({ id: item.id, other: bySig[sig], where: where, stem: snippet(item.stem) });
+        if (!prev) { bank[item.id] = item; changed.push(item); report.added++; }
+        else if ((item.lastSeenAt || '') >= (prev.lastSeenAt || '')) { bank[item.id] = item; changed.push(item); report.updated++; }
         else report.unchanged++;
+        bySig[stemSig(bank[item.id]) + '\u0002' + choiceSig(bank[item.id])] = item.id;
       });
       files = files.filter(function (x) { return x.name !== file.name; });
       files.unshift({ name: file.name, count: valid, at: Date.now() });
@@ -437,7 +951,36 @@
     S.lastImport = report;
     render();
     var total = report.added + report.updated + report.unchanged;
-    toast(total ? 'Loaded ' + plural(total, 'question') : 'No questions loaded');
+    var imgNote = report.images ? plural(report.images, 'image') : '';
+    toast(!total ? (imgNote ? 'Added ' + imgNote : 'No questions loaded')
+      : report.clashes.length ? 'Loaded ' + plural(total, 'question') + ' · ' + plural(report.clashes.length, 'id clash', 'id clashes') + ', see Last import'
+      : 'Loaded ' + plural(total, 'question') + (imgNote ? ' and ' + imgNote : ''));
+    // Save the web images these questions use, so they show offline too.
+    var web = {};
+    changed.forEach(function (q) { imageRefs(q).forEach(function (src) { if (isRemote(src) && !images[src]) web[src] = 1; }); });
+    saveWebImages(Object.keys(web));
+  }
+  // Files dropped as a folder: walk it, keeping each file's path inside the folder.
+  async function filesFromDrop(dt) {
+    var items = dt.items ? Array.prototype.slice.call(dt.items) : [];
+    var entries = items.map(function (it) { return it.webkitGetAsEntry ? it.webkitGetAsEntry() : null; }).filter(Boolean);
+    if (!entries.length || !entries.some(function (e) { return e.isDirectory; })) return Array.prototype.slice.call(dt.files);
+    var out = [];
+    async function walk(entry, prefix) {
+      if (entry.isFile) {
+        var f = await new Promise(function (res, rej) { entry.file(res, rej); }).catch(function () { return null; });
+        if (f && (isImageFile(f) || /\.(json|jsonl)$/i.test(f.name))) { f.relPath = prefix + f.name; out.push(f); }
+        return;
+      }
+      if (!entry.isDirectory) return;
+      var reader = entry.createReader(), batch;
+      do {
+        batch = await new Promise(function (res) { reader.readEntries(res, function () { res([]); }); });
+        for (var i = 0; i < batch.length; i++) await walk(batch[i], prefix + entry.name + '/');
+      } while (batch.length);
+    }
+    for (var i = 0; i < entries.length; i++) await walk(entries[i], '');
+    return out;
   }
 
   // ---------------------------------------------------------------------------
@@ -472,9 +1015,14 @@
   // ---------------------------------------------------------------------------
   var S = {
     screen: 'loading',
-    setup: Object.assign({ mode: 'practice', subjects: [], topic: '', difficulty: [], pool: 'all', count: 20 }, load(KEYS.setup, {})),
+    setup: Object.assign({ mode: 'practice', subjects: [], topics: [], difficulty: [], pool: 'all', studied: 'any', count: 20 }, load(KEYS.setup, {})),
     run: null, results: null, reviewIdx: 0, lastImport: null
   };
+  // Older saves had a single `topic` string (from the dropdown).
+  if (S.setup.topic && !S.setup.topics.length) S.setup.topics = [S.setup.topic];
+  if (!Array.isArray(S.setup.topics)) S.setup.topics = [];
+  delete S.setup.topic;
+  if (S.setup.count !== 'all' && !(S.setup.count >= 1)) S.setup.count = 20;
   function saveSetup() { save(KEYS.setup, S.setup); }
 
   function go(screen) {
@@ -494,8 +1042,10 @@
     return bankList().filter(function (q) {
       if (prefs.skipReported && reports[q.id]) return false;
       if (st.subjects.length && st.subjects.indexOf(q.subject) === -1) return false;
-      if (st.topic && q.topic !== st.topic) return false;
+      if (st.topics.length && st.topics.indexOf(q.topic) === -1) return false;
       if (st.difficulty.length && st.difficulty.indexOf(q.difficulty) === -1) return false;
+      if (st.studied === 'studied' && !studied[q.id]) return false;
+      if (st.studied === 'unstudied' && studied[q.id]) return false;
       if (ignorePool || st.pool === 'all') return true;
       var p = progress[q.id];
       if (st.pool === 'unseen') return !p || !p.attempts;
@@ -572,7 +1122,9 @@
     if (!items.length) return;
     var queue = items.map(function (q) {
       var ids = q.choices.map(function (c) { return c.id; });
-      return { id: q.id, order: prefs.shuffle ? shuffle(ids) : ids };
+      // Questions imported before lockOrder existed have no lock field: detect it now.
+      var lock = q.lock != null ? q.lock : q.choices.some(function (ch) { return orderBound(ch.text); });
+      return { id: q.id, order: prefs.shuffle && !lock ? shuffle(ids) : ids };
     });
     S.run = {
       mode: mode, queue: queue, idx: 0,
@@ -767,18 +1319,45 @@
 
   // Library ------------------------------------------------------------------
   SCREENS.library = function () {
-    var input = h('input', { type: 'file', accept: '.json,.jsonl,application/json', multiple: true,
+    var input = h('input', { type: 'file', accept: '.json,.jsonl,application/json,image/*', multiple: true,
       onchange: function (e) { if (e.target.files.length) importFiles(Array.prototype.slice.call(e.target.files)); } });
+    var folderInput = h('input', { type: 'file', webkitdirectory: '', multiple: true, hidden: true,
+      onchange: function (e) {
+        var list = Array.prototype.slice.call(e.target.files).filter(function (f) { return isImageFile(f) || /\.(json|jsonl)$/i.test(f.name); });
+        if (list.length) importFiles(list); else toast('No .json or image files in that folder');
+        e.target.value = '';
+      } });
     var zone = h('label', { class: 'dropzone' },
       input, icon('upload'),
       h('div', { class: 'title' }, 'Drop question files here'),
-      h('div', { class: 'small muted' }, 'or tap to choose .json files. Several at once is fine.'));
+      h('div', { class: 'small muted' }, 'or tap to choose .json files and their images. Several at once, or a whole folder, is fine.'));
     zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('over'); });
     zone.addEventListener('dragleave', function () { zone.classList.remove('over'); });
     zone.addEventListener('drop', function (e) {
       e.preventDefault(); zone.classList.remove('over');
-      if (e.dataTransfer.files.length) importFiles(Array.prototype.slice.call(e.dataTransfer.files));
+      filesFromDrop(e.dataTransfer).then(function (list) { if (list.length) importFiles(list); });
     });
+    var folderBtn = 'webkitdirectory' in folderInput ? h('button', { type: 'button', class: 'btn btn-outline', style: 'align-self:flex-start',
+      onclick: function () { folderInput.click(); } }, icon('upload'), 'Choose a folder (questions + images)') : null;
+    var imgs = imageStatus();
+    var imageCard = imgs.used || imgs.stored ? h('div', { class: 'card stack' },
+      h('h2', { class: 'section-title' }, 'Images'),
+      h('p', { class: 'small muted', style: 'margin:0' },
+        plural(imgs.stored, 'image') + ' saved on this device' + (imgs.used ? ' · ' + plural(imgs.used, 'image reference') + ' in your questions' : '') + '.'),
+      imgs.missing.length ? h('div', { class: 'import-warn' },
+        h('p', { class: 'small', style: 'margin:0;font-weight:700;color:var(--at-risk-ink)' },
+          plural(imgs.missing.length, 'image file is', 'image files are') + ' missing. Add them above (or the folder that holds them):'),
+        h('ul', { class: 'small mono', style: 'margin:0;padding-left:18px' }, imgs.missing.slice(0, 15).map(function (m) { return h('li', null, m); })),
+        imgs.missing.length > 15 ? h('p', { class: 'caption', style: 'margin:0' }, '…and ' + (imgs.missing.length - 15) + ' more.') : null) : null,
+      imgs.online.length ? h('div', { class: 'row wrap', style: 'gap:10px' },
+        h('p', { class: 'caption', style: 'margin:0;flex:1 1 220px' }, plural(imgs.online.length, 'web image') + ' will only show with a connection: '
+          + 'the host didn’t allow saving a copy, or you were offline. Save the files and add them above to use them offline.'),
+        h('button', { type: 'button', class: 'btn btn-ghost', style: 'height:32px;font-size:13px', disabled: fetchingImages,
+          onclick: function () { saveWebImages(imgs.online).then(render); } }, 'Try again')) : null,
+      imgs.stored ? h('button', { type: 'button', class: 'btn btn-ghost', style: 'align-self:flex-start;height:32px;font-size:13px', onclick: function () {
+        if (!confirm('Remove all ' + imgs.stored + ' saved images from this device? Questions stay.')) return;
+        clearImages().then(function () { render(); toast('Images removed'); });
+      } }, icon('trash'), 'Remove saved images') : null) : null;
 
     var rep = S.lastImport, report = null;
     if (rep) {
@@ -788,12 +1367,29 @@
         h('div', { class: 'row wrap', style: 'gap:16px' },
           h('div', null, h('span', { class: 'mono title' }, rep.added), h('span', { class: 'small muted' }, ' new')),
           h('div', null, h('span', { class: 'mono title' }, rep.updated), h('span', { class: 'small muted' }, ' updated')),
+          rep.images ? h('div', null, h('span', { class: 'mono title' }, rep.images), h('span', { class: 'small muted' }, rep.images === 1 ? ' image' : ' images')) : null,
           rep.unchanged ? h('div', null, h('span', { class: 'mono title' }, rep.unchanged), h('span', { class: 'small muted' }, ' older copies ignored')) : null,
           h('div', null, h('span', { class: 'mono title', style: rep.skipped ? 'color:var(--at-risk-ink)' : null }, rep.skipped), h('span', { class: 'small muted' }, ' skipped'))),
         reasons.length ? h('ul', { class: 'small muted', style: 'margin:0;padding-left:18px' },
           reasons.map(function (r) { return h('li', null, r + ' (' + rep.reasons[r] + ')'); })) : null,
         rep.errors.length ? h('ul', { class: 'small', style: 'margin:0;padding-left:18px;color:var(--destructive-ink)' },
-          rep.errors.map(function (e) { return h('li', null, e); })) : null);
+          rep.errors.map(function (e) { return h('li', null, e); })) : null,
+        rep.clashes && rep.clashes.length ? h('div', { class: 'import-warn' },
+          h('p', { class: 'small', style: 'margin:0;font-weight:700;color:var(--at-risk-ink)' },
+            plural(rep.clashes.length, 'id was', 'ids were') + ' used for a different question. Only one copy of each is kept:'),
+          h('ul', { class: 'small', style: 'margin:0;padding-left:18px' }, rep.clashes.slice(0, 20).map(function (c) {
+            return h('li', null, h('span', { class: 'mono' }, c.id), ': kept “', c.keptStem, '” (', c.kept, '), dropped “', c.lostStem, '” (', c.lost, ')');
+          })),
+          rep.clashes.length > 20 ? h('p', { class: 'caption', style: 'margin:0' }, '…and ' + (rep.clashes.length - 20) + ' more.') : null,
+          h('p', { class: 'caption', style: 'margin:0' }, 'Give each question its own id, or leave id out and one is made from the question text.')) : null,
+        rep.lookalikes && rep.lookalikes.length ? h('div', { class: 'import-warn' },
+          h('p', { class: 'small', style: 'margin:0;font-weight:700' },
+            plural(rep.lookalikes.length, 'question looks', 'questions look') + ' like a copy of one already loaded under another id:'),
+          h('ul', { class: 'small muted', style: 'margin:0;padding-left:18px' }, rep.lookalikes.slice(0, 20).map(function (c) {
+            return h('li', null, '“', c.stem, '” (', c.where, '): ', h('span', { class: 'mono' }, c.id), ' = ', h('span', { class: 'mono' }, c.other));
+          }))) : null,
+        rep.repeats ? h('p', { class: 'caption', style: 'margin:0' },
+          plural(rep.repeats, 'question', 'questions') + ' appeared more than once in this import and counted once.') : null);
     }
 
     var n = bankSize();
@@ -803,6 +1399,7 @@
         ? plural(n, 'question') + ' across ' + plural(subs.length, 'subject') + '. Stored on this device only.'
         : 'Load exported question files to get started. Everything stays on this device.'),
       zone,
+      folderBtn, folderInput,
       installBanner(),
       report,
       n ? h('button', { class: 'btn-play', onclick: function () { go('setup'); } }, 'Start reviewing', icon('right')) : null,
@@ -823,9 +1420,10 @@
             h('span', { class: 'caption mono' }, g.seen ? fmtPct(g.acc) + '% · ' + g.total : g.total + ' items'),
             bar(g.seen ? g.acc : 0, { size: 'thin', role: 'success', animate: false }));
         })) : null,
+      imageCard,
       n ? h('button', { class: 'btn btn-danger', style: 'align-self:flex-start', onclick: function () {
-        if (!confirm('Remove all ' + n + ' questions from this device? Your progress is kept.')) return;
-        bank = {}; files = []; S.lastImport = null; persistClear(); render(); toast('Question bank cleared');
+        if (!confirm('Remove all ' + n + ' questions' + (imgs.stored ? ' and ' + plural(imgs.stored, 'saved image') : '') + ' from this device? Your progress is kept.')) return;
+        bank = {}; files = []; S.lastImport = null; persistClear(); clearImages(); render(); toast('Question bank cleared');
       } }, icon('trash'), 'Remove all questions') : null);
   };
 
@@ -836,8 +1434,12 @@
     var allSubs = subjects();
     st.subjects = st.subjects.filter(function (s) { return allSubs.some(function (x) { return x.name === s; }); });
     var topicSource = bankList().filter(function (q) { return !st.subjects.length || st.subjects.indexOf(q.subject) !== -1; });
-    var topics = Array.from(new Set(topicSource.map(function (q) { return q.topic; }))).sort();
-    if (st.topic && topics.indexOf(st.topic) === -1) st.topic = '';
+    var topicCounts = {};
+    topicSource.forEach(function (q) { topicCounts[q.topic] = (topicCounts[q.topic] || 0) + 1; });
+    var topics = Object.keys(topicCounts).sort();
+    // Topics outside the chosen subjects drop out of the selection.
+    var keptTopics = st.topics.filter(function (t) { return topicCounts[t]; });
+    if (keptTopics.length !== st.topics.length) { st.topics = keptTopics; saveSetup(); }
     var diffs = Array.from(new Set(bankList().map(function (q) { return q.difficulty; })));
     var order = ['EASY', 'MEDIUM', 'AVERAGE', 'HARD', 'DIFFICULT', 'UNRATED'];
     function rank(d) { var i = order.indexOf(d); return i === -1 ? 50 : i; }
@@ -881,13 +1483,70 @@
         h('div', { class: 'week', 'aria-label': 'Last 7 days' }, days));
     }
 
-    var summary;
-    if (st.mode === 'daily') summary = dailyDone ? 'New set in ' + untilNext : plural(count, 'question') + ' · one attempt today';
-    else if (!pool.length) summary = st.mode === 'mistakes' ? 'Nothing due. Missed items show up here.' : 'No questions match these filters.';
-    else if (st.mode === 'timed') summary = plural(count, 'item') + ' · ' + Math.round(count * SECONDS_PER_ITEM / 60) + ' min · pass mark ' + prefs.passMark + '%';
-    else if (st.mode === 'sudden') summary = plural(count, 'question') + ' in the pool' + (meta.suddenBest ? ' · best run ' + meta.suddenBest : '');
-    else if (st.mode === 'flashcards') summary = plural(count, 'card') + (count < pool.length ? ' of ' + pool.length + ' matching' : '');
-    else summary = plural(count, 'question') + (count < pool.length ? ' of ' + pool.length + ' matching' : '');
+    function summaryFor(count) {
+      if (st.mode === 'daily') return dailyDone ? 'New set in ' + untilNext : plural(count, 'question') + ' · one attempt today';
+      if (!pool.length) return st.mode === 'mistakes' ? 'Nothing due. Missed items show up here.' : 'No questions match these filters.';
+      if (st.mode === 'timed') return plural(count, 'item') + ' · ' + Math.round(count * SECONDS_PER_ITEM / 60) + ' min · pass mark ' + prefs.passMark + '%';
+      if (st.mode === 'sudden') return plural(count, 'question') + ' in the pool' + (meta.suddenBest ? ' · best run ' + meta.suddenBest : '');
+      if (st.mode === 'flashcards') return plural(count, 'card') + (count < pool.length ? ' of ' + pool.length + ' matching' : '');
+      return plural(count, 'question') + (count < pool.length ? ' of ' + pool.length + ' matching' : '');
+    }
+    var summaryEl = h('p', { class: 'mono small muted', style: 'margin:0;text-align:center' }, summaryFor(count));
+
+    // Topics: toggle chips like Subjects. With many topics, a search box filters the chips in place.
+    function topicField() {
+      if (topics.length < 2) return null;
+      var box = h('div', { class: 'chips' + (topics.length > 12 ? ' chips-scroll' : '') },
+        h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!st.topics.length), onclick: function () { set('topics', []); } }, 'All'),
+        topics.map(function (t) {
+          return h('button', { type: 'button', class: 'chip', 'data-name': t.toLowerCase(), 'aria-pressed': String(st.topics.indexOf(t) !== -1),
+            onclick: function () { toggleIn('topics', t); } }, t, h('span', { class: 'mono', style: 'opacity:.6' }, topicCounts[t]));
+        }));
+      var search = topics.length > 12 ? h('input', { class: 'input input-sm', type: 'search', placeholder: 'Find a topic', 'aria-label': 'Find a topic',
+        oninput: function (e) {
+          var q = e.target.value.trim().toLowerCase();
+          box.querySelectorAll('[data-name]').forEach(function (b) { b.hidden = !!q && b.dataset.name.indexOf(q) === -1; });
+        } }) : null;
+      return h('div', { class: 'field' },
+        h('div', { class: 'row between' },
+          h('span', { class: 'field-label' }, 'Topics'),
+          st.topics.length ? h('span', { class: 'caption' }, st.topics.length + ' of ' + topics.length + ' selected') : null),
+        search, box);
+    }
+
+    // How many: slider and number box, both capped at the matching pool. Max means "All".
+    function countField() {
+      var cap = pool.length;
+      if (!cap) return null;
+      var presets = [10, 20, 50, 100].filter(function (v) { return v < cap; }).concat(['all']);
+      var presetBtns = [];
+      var slider = h('input', { type: 'range', class: 'range', min: 1, max: cap, step: 1, value: count, 'aria-label': 'Number of questions',
+        disabled: cap === 1, oninput: function (e) { apply(+e.target.value, true); } });
+      var num = h('input', { type: 'number', class: 'input input-num', min: 1, max: cap, step: 1, value: count, inputmode: 'numeric', 'aria-label': 'Number of questions',
+        oninput: function (e) { var v = parseInt(e.target.value, 10); if (v >= 1) apply(Math.min(v, cap), false); },
+        onchange: function () { apply(clamp(parseInt(num.value, 10)), true); },
+        onkeydown: function (e) { if (e.key === 'Enter') num.blur(); } });
+      function clamp(v) { return isNaN(v) ? plannedCount(cap) : Math.max(1, Math.min(cap, v)); }
+      function fill() { slider.style.setProperty('--fill', (cap > 1 ? (slider.value - 1) / (cap - 1) * 100 : 100) + '%'); }
+      function apply(n, writeBox) {
+        st.count = n >= cap ? 'all' : n;
+        saveSetup();
+        slider.value = n; fill();
+        if (writeBox) num.value = n;
+        presetBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b._v === st.count)); });
+        summaryEl.textContent = summaryFor(n);
+      }
+      presets.forEach(function (v) {
+        var b = h('button', { type: 'button', class: 'chip', 'aria-pressed': String(v === (count >= cap ? 'all' : st.count)),
+          onclick: function () { apply(v === 'all' ? cap : v, true); } }, v === 'all' ? 'All ' + cap : String(v));
+        b._v = v; presetBtns.push(b);
+      });
+      fill();
+      return h('div', { class: 'field' },
+        h('span', { class: 'field-label' }, 'How many'),
+        h('div', { class: 'count-row' }, slider, h('div', { class: 'count-box' }, num, h('span', { class: 'caption' }, 'of ' + cap))),
+        h('div', { class: 'chips' }, presetBtns));
+    }
 
     return h('section', { class: 'screen' },
       header('New run', 'Pick a mode'),
@@ -905,16 +1564,12 @@
         h('div', { class: 'field' },
           h('span', { class: 'field-label' }, 'Subjects'),
           h('div', { class: 'chips' },
-            h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!st.subjects.length), onclick: function () { st.topic = ''; set('subjects', []); } }, 'All'),
+            h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!st.subjects.length), onclick: function () { set('subjects', []); } }, 'All'),
             allSubs.map(function (s) {
               return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.subjects.indexOf(s.name) !== -1),
                 onclick: function () { toggleIn('subjects', s.name); } }, s.name, h('span', { class: 'mono', style: 'opacity:.6' }, s.count));
             }))),
-        topics.length > 1 ? h('div', { class: 'field' },
-          h('label', { for: 'topic' }, 'Topic'),
-          h('select', { id: 'topic', class: 'select', onchange: function (e) { set('topic', e.target.value); } },
-            h('option', { value: '' }, 'All topics'),
-            topics.map(function (t) { return h('option', { value: t, selected: t === st.topic }, t); }))) : null,
+        topicField(),
         diffs.length > 1 ? h('div', { class: 'field' },
           h('span', { class: 'field-label' }, 'Difficulty'),
           h('div', { class: 'chips' }, diffs.map(function (d) {
@@ -925,14 +1580,16 @@
           h('span', { class: 'field-label' }, 'Questions'),
           seg([{ value: 'all', label: 'All' }, { value: 'unseen', label: 'Unseen' }, { value: 'missed', label: 'Missed before' }],
             st.pool, function (v) { set('pool', v); }, 'Question pool')) : null,
-        st.mode !== 'sudden' ? h('div', { class: 'field' },
-          h('span', { class: 'field-label' }, 'How many'),
-          seg([10, 20, 50, 100, 'all'].map(function (v) { return { value: v, label: v === 'all' ? 'All' : String(v) }; }),
-            st.count, function (v) { set('count', v); }, 'Number of questions')) : null),
+        h('div', { class: 'field' },
+          h('div', { class: 'row between' }, h('span', { class: 'field-label' }, 'Studied'),
+            h('span', { class: 'caption' }, plural(Object.keys(studied).filter(function (id) { return bank[id]; }).length, 'question') + ' marked in Study')),
+          seg([{ value: 'any', label: 'Any' }, { value: 'studied', label: 'Studied' }, { value: 'unstudied', label: 'Not studied' }],
+            st.studied, function (v) { set('studied', v); }, 'Studied filter')),
+        st.mode !== 'sudden' ? countField() : null),
 
-      h('p', { class: 'mono small muted', style: 'margin:0;text-align:center' }, summary),
+      summaryEl,
       h('button', { class: 'btn-play' + (pool.length ? ' pulse' : ''), disabled: !pool.length,
-        onclick: function () { startRun(st.mode, pool.slice(0, count)); } },
+        onclick: function () { startRun(st.mode, pool.slice(0, plannedCount(pool.length))); } },
         st.mode === 'daily' && dailyDone ? 'Come back tomorrow' : mode.verb, st.mode === 'daily' && dailyDone ? null : icon('right')));
   };
   function dailyHint() {
@@ -972,7 +1629,7 @@
         return h('button', { type: 'button', class: 'choice' + (fresh && picked ? ' fresh' : ''), 'data-state': state,
           disabled: r.revealed, 'aria-pressed': String(picked), onclick: function () { pick(cid); } },
           h('span', { class: 'letter' }, LETTERS[i]),
-          h('span', { class: 'choice-text' }, rich(ch.text)),
+          h('span', { class: 'choice-text' }, rich(ch.text), ch.image ? imgEl(ch.image, { cls: 'choice-img' }) : null),
           mark);
       }));
 
@@ -984,9 +1641,7 @@
       after = [
         h('div', { class: 'verdict-line ' + (ok ? 'ok' : 'bad') + (fresh ? ' fresh' : '') },
           icon(ok ? 'check' : 'x'), ok ? 'Correct' : (r.mode === 'sudden' ? 'Run over · answer: ' : 'Not quite · answer: ') + (ok ? '' : answerLetters)),
-        q.rationale ? h('div', { class: 'why' + (fresh ? ' fresh' : '') },
-          h('div', { class: 'why-head' }, icon('bulb'), 'Why'),
-          h('p', null, rich(q.rationale))) : null,
+        whyBox(q, { order: c.qi.order, picked: picks, fresh: fresh, choices: true }),
         h('div', { class: 'sticky-actions' },
           h('button', { class: 'btn btn-flame btn-block', style: 'height:52px;border-radius:16px;font-size:16px', onclick: next },
             last ? 'See results' : 'Next', icon('right')))
@@ -1030,6 +1685,7 @@
         h('p', { class: 'eyebrow' }, q.subject + ' · ' + q.topic),
         q.difficulty !== 'UNRATED' ? h('span', { class: 'tag' }, q.difficulty) : null),
       h('p', { class: 'stem' }, rich(q.stem)),
+      imagesBlock(q.images),
       q.sata ? h('span', { class: 'tag role', style: 'align-self:flex-start' }, 'Select all that apply') : null,
       choices,
       after,
@@ -1048,16 +1704,20 @@
       face = h('button', { type: 'button', class: 'flashcard front', onclick: flip, 'aria-label': 'Flip card' },
         h('p', { class: 'eyebrow' }, q.subject + ' · ' + q.topic),
         h('p', { class: 'stem' }, rich(q.stem)),
+        imagesBlock(q.images, { zoom: false }),
         h('span', { class: 'flip-hint' }, icon('rotate'), q.sata ? 'Recall every correct answer, then flip' : 'Recall the answer, then flip'));
     } else {
       face = h('div', { class: 'flashcard back' + (fresh ? ' fresh' : '') },
         h('p', { class: 'fc-stem' }, rich(q.stem)),
+        imagesBlock(q.images, { cls: 'small-img' }),
         h('hr', { class: 'divider' }),
         h('p', { class: 'eyebrow role-ink' }, answers.length > 1 ? 'Answers' : 'Answer'),
         h('div', { class: 'stack', style: 'gap:8px' }, answers.map(function (a) {
-          return h('div', { class: 'fc-answer' }, icon('check'), h('span', null, rich(a.text)));
+          return h('div', { class: 'fc-answer' }, icon('check'), h('div', { class: 'grow' }, h('span', null, rich(a.text)),
+            a.image ? imgEl(a.image, { cls: 'choice-img', zoom: true }) : null,
+            a.why ? richBlock(a.why, 'opt-why') : null));
         })),
-        q.rationale ? h('div', null, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), h('p', { style: 'margin:0;white-space:pre-wrap' }, rich(q.rationale))) : null);
+        q.rationale ? h('div', null, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), richBlock(q.rationale)) : null);
       // Swipe right = got it, left = missed it.
       var startX = null;
       face.addEventListener('pointerdown', function (e) { startX = e.clientX; });
@@ -1188,6 +1848,7 @@
         reportButton(q.id)),
       h('p', { class: 'eyebrow' }, q.subject + ' · ' + q.topic),
       h('p', { class: 'stem' }, rich(q.stem)),
+      imagesBlock(q.images),
       h('div', { class: 'card' }, x.qi.order.map(function (cid, k) {
         var picked = x.picked.indexOf(cid) !== -1, isCorrect = q.correct.indexOf(cid) !== -1;
         var verdict = isCorrect ? 'correct' : (picked ? 'incorrect' : null);
@@ -1199,9 +1860,11 @@
             verdict === 'correct' ? icon('check') : verdict === 'incorrect' ? icon('x') : h('span', { class: 'mono small' }, LETTERS[k])),
           h('div', { class: 'grow' },
             h('div', { style: 'white-space:pre-wrap' }, h('span', { class: 'mono muted' }, LETTERS[k] + '. '), rich(byId[cid].text)),
-            note ? h('div', { class: 'opt-note', style: 'color:var(--' + (isCorrect ? 'success' : 'destructive') + '-ink)' }, note) : null));
+            byId[cid].image ? imgEl(byId[cid].image, { cls: 'choice-img', zoom: true }) : null,
+            note ? h('div', { class: 'opt-note', style: 'color:var(--' + (isCorrect ? 'success' : 'destructive') + '-ink)' }, note) : null,
+            byId[cid].why ? richBlock(byId[cid].why, 'opt-why') : null));
       })),
-      q.rationale ? h('div', { class: 'why' }, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), h('p', null, rich(q.rationale))) : null,
+      whyBox(q),
       h('div', { class: 'sticky-actions' },
         h('button', { class: 'btn btn-outline', style: 'height:48px;border-radius:16px;flex:1', disabled: i === 0,
           onclick: function () { S.reviewIdx = i - 1; render(); window.scrollTo(0, 0); } }, icon('left'), 'Prev'),
@@ -1280,6 +1943,10 @@
             var a = progress[id], b = incoming[id];
             if (b && typeof b === 'object' && (!a || (b.last || 0) > (a.last || 0))) progress[id] = b;
           });
+          if (data.studied && typeof data.studied === 'object') {
+            Object.keys(data.studied).forEach(function (id) { if (!studied[id]) studied[id] = data.studied[id]; });
+            saveStudied();
+          }
           if (data.meta && data.meta.suddenBest > (meta.suddenBest || 0)) { meta.suddenBest = data.meta.suddenBest; save(KEYS.meta, meta); }
           saveProgress(); render(); toast('Progress merged');
         } catch (err) { toast('That file is not a progress export'); }
@@ -1316,7 +1983,7 @@
         h('p', { class: 'small muted', style: 'margin:0' }, 'Progress lives in this browser only. Export it to keep a backup or move it to another device.'),
         h('div', { class: 'row wrap' },
           h('button', { class: 'btn btn-outline', onclick: function () {
-            download('reviewer-progress-' + dayKey() + '.json', { app: 'offline-reviewer', version: 1, exportedAt: new Date().toISOString(), progress: progress, meta: meta });
+            download('reviewer-progress-' + dayKey() + '.json', { app: 'offline-reviewer', version: 1, exportedAt: new Date().toISOString(), progress: progress, meta: meta, studied: studied });
             toast('Progress exported');
           } }, icon('download'), 'Export'),
           h('button', { class: 'btn btn-outline', onclick: function () { progressInput.click(); } }, icon('upload'), 'Import'),
@@ -1386,7 +2053,13 @@
   function snapshotOf(q) {
     return {
       subject: q.subject, topic: q.topic, stem: q.stem, rationale: q.rationale,
-      choices: q.choices.map(function (c, i) { return { label: LETTERS[i], text: c.text, correct: q.correct.indexOf(c.id) !== -1 }; })
+      choices: q.choices.map(function (c, i) {
+        var o = { label: LETTERS[i], text: c.text, correct: q.correct.indexOf(c.id) !== -1 };
+        if (c.why) o.rationale = c.why;
+        if (c.image) o.imageUrl = c.image.src;
+        return o;
+      }),
+      images: (q.images || []).map(function (im) { return im.src; })
     };
   }
   function reportButton(id) {
@@ -1527,9 +2200,140 @@
   // ---------------------------------------------------------------------------
   // Render, nav, keyboard
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // Study: browse the bank, reveal answers one at a time, mark questions studied
+  // ---------------------------------------------------------------------------
+  var STUDY_PAGE = 20;
+  S.study = { subjects: [], topics: [], q: '', status: 'all', revealAll: false, open: {}, limit: STUDY_PAGE };
+  var searchCache = new WeakMap(); // question object -> lowercased stem + choices + rationale
+  function searchText(q) {
+    var t = searchCache.get(q);
+    if (t == null) { t = [q.stem, q.rationale].concat(q.choices.map(function (c) { return c.why ? c.text + ' \n ' + c.why : c.text; })).join(' \n ').toLowerCase(); searchCache.set(q, t); }
+    return t;
+  }
+  function studyMatches() {
+    var st = S.study, terms = st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return bankList().filter(function (q) {
+      if (st.subjects.length && st.subjects.indexOf(q.subject) === -1) return false;
+      if (st.topics.length && st.topics.indexOf(q.topic) === -1) return false;
+      if (st.status === 'studied' && !studied[q.id]) return false;
+      if (st.status === 'unstudied' && studied[q.id]) return false;
+      if (terms.length) { var t = searchText(q); if (!terms.every(function (w) { return t.indexOf(w) !== -1; })) return false; }
+      return true;
+    }).sort(function (a, b) {
+      return a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic) || a.stem.localeCompare(b.stem);
+    });
+  }
+  function chipField(label, items, selected, counts, onAll, onToggle, searchable) {
+    var box = h('div', { class: 'chips' + (searchable && items.length > 12 ? ' chips-scroll' : '') },
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!selected.length), onclick: onAll }, 'All'),
+      items.map(function (t) {
+        return h('button', { type: 'button', class: 'chip', 'data-name': t.toLowerCase(), 'aria-pressed': String(selected.indexOf(t) !== -1),
+          onclick: function () { onToggle(t); } }, t, h('span', { class: 'mono', style: 'opacity:.6' }, counts[t]));
+      }));
+    var find = searchable && items.length > 12 ? h('input', { class: 'input input-sm', type: 'search', placeholder: 'Find a ' + label.toLowerCase().replace(/s$/, ''), 'aria-label': 'Find a topic',
+      oninput: function (e) {
+        var v = e.target.value.trim().toLowerCase();
+        box.querySelectorAll('[data-name]').forEach(function (b) { b.hidden = !!v && b.dataset.name.indexOf(v) === -1; });
+      } }) : null;
+    return h('div', { class: 'field' },
+      h('div', { class: 'row between' }, h('span', { class: 'field-label' }, label),
+        selected.length ? h('span', { class: 'caption' }, selected.length + ' of ' + items.length + ' selected') : null),
+      find, box);
+  }
+
+  SCREENS.study = function () {
+    if (!bankSize()) return emptyState();
+    var st = S.study, all = bankList();
+    var subCounts = {}, topicCounts = {};
+    all.forEach(function (q) { subCounts[q.subject] = (subCounts[q.subject] || 0) + 1; });
+    st.subjects = st.subjects.filter(function (s) { return subCounts[s]; });
+    all.forEach(function (q) { if (!st.subjects.length || st.subjects.indexOf(q.subject) !== -1) topicCounts[q.topic] = (topicCounts[q.topic] || 0) + 1; });
+    st.topics = st.topics.filter(function (t) { return topicCounts[t]; });
+    var subs = Object.keys(subCounts).sort(), topics = Object.keys(topicCounts).sort();
+    function toggle(arr, v) { var i = arr.indexOf(v); if (i === -1) arr.push(v); else arr.splice(i, 1); st.limit = STUDY_PAGE; render(); }
+
+    var progressEl = h('div');
+    function drawProgress() {
+      var done = all.filter(function (q) { return studied[q.id]; }).length;
+      progressEl.replaceChildren(h('div', { class: 'card stack' },
+        h('div', { class: 'row between' },
+          h('span', { class: 'title', style: 'font-size:15px' }, done + ' of ' + all.length + ' studied'),
+          h('span', { class: 'mono small muted' }, Math.round(done / all.length * 100) + '%')),
+        bar(done / all.length * 100, { animate: false })));
+    }
+
+    var listEl = h('div', { class: 'stack' }), countEl = h('p', { class: 'mono small muted', style: 'margin:0' });
+    function drawList() {
+      var items = studyMatches(), shown = items.slice(0, st.limit);
+      countEl.textContent = plural(items.length, 'question') + (st.q.trim() ? (items.length === 1 ? ' matches “' : ' match “') + st.q.trim() + '”' : '');
+      listEl.replaceChildren.apply(listEl, shown.map(studyCard).concat(
+        !items.length ? [h('div', { class: 'card', style: 'text-align:center' }, h('p', { class: 'muted', style: 'margin:0' },
+          st.status === 'unstudied' && !st.q ? 'Everything here is studied. Nice work.' : 'No questions match. Try fewer filters or another word.'))] : [],
+        items.length > shown.length ? [h('button', { class: 'btn btn-outline', style: 'height:44px',
+          onclick: function () { st.limit += STUDY_PAGE; drawList(); } }, 'Show ' + Math.min(STUDY_PAGE, items.length - shown.length) + ' more · ' + (items.length - shown.length) + ' left')] : []));
+    }
+
+    function studyCard(q) {
+      var open = st.revealAll || !!st.open[q.id], done = !!studied[q.id];
+      var el = h('article', { class: 'card stack study-card' + (done ? ' is-studied' : ''), 'data-id': q.id },
+        h('div', { class: 'row between', style: 'align-items:flex-start' },
+          h('p', { class: 'eyebrow', style: 'margin:0' }, q.subject + ' · ' + q.topic,
+            q.sata ? h('span', { class: 'tag', style: 'margin-left:6px' }, 'SATA') : null),
+          reportButton(q.id)),
+        h('p', { class: 'stem', style: 'font-size:16px' }, rich(q.stem)),
+        imagesBlock(q.images),
+        h('div', null, q.choices.map(function (ch, k) {
+          var right = open && q.correct.indexOf(ch.id) !== -1;
+          return h('div', { class: 'opt-row' + (open && !right ? ' dim' : '') },
+            h('span', { class: 'verdict-disc', 'data-verdict': right ? 'correct' : null }, right ? icon('check') : h('span', { class: 'mono small' }, LETTERS[k])),
+            h('div', { class: 'grow', style: 'padding-top:3px' }, h('div', { style: 'white-space:pre-wrap' }, rich(ch.text)),
+              ch.image ? imgEl(ch.image, { cls: 'choice-img', zoom: true }) : null,
+              right ? h('div', { class: 'opt-note', style: 'color:var(--success-ink)' }, 'Correct answer') : null,
+              open && ch.why ? richBlock(ch.why, 'opt-why') : null));
+        })),
+        open ? whyBox(q) : null,
+        open && !q.rationale && !q.choices.some(function (ch) { return ch.why; }) ? h('p', { class: 'caption', style: 'margin:0' }, 'No rationale in the file for this one.') : null,
+        h('div', { class: 'row study-actions' },
+          st.revealAll ? null : h('button', { type: 'button', class: 'btn btn-outline', 'aria-expanded': String(open),
+            onclick: function () { if (open) delete st.open[q.id]; else st.open[q.id] = 1; juice('flip'); redraw(); } },
+            icon(open ? 'eyeOff' : 'eye'), open ? 'Hide answer' : 'Show answer'),
+          h('button', { type: 'button', class: 'btn ' + (done ? 'btn-success' : 'btn-outline'), 'aria-pressed': String(done),
+            onclick: function () {
+              if (done) delete studied[q.id]; else { studied[q.id] = Date.now(); juice('select'); }
+              saveStudied(); redraw(); drawProgress();
+            } }, icon(done ? 'checkCircle' : 'circle'), done ? 'Studied' : 'Mark studied')));
+      function redraw() { el.replaceWith(studyCard(q)); }
+      return el;
+    }
+
+    var timer = null;
+    var search = h('div', { class: 'search-box' }, icon('search'),
+      h('input', { class: 'input', type: 'search', value: st.q, placeholder: 'Search questions, choices, rationales', 'aria-label': 'Search questions',
+        oninput: function (e) { var v = e.target.value; clearTimeout(timer); timer = setTimeout(function () { st.q = v; st.limit = STUDY_PAGE; drawList(); }, 150); } }));
+
+    drawProgress(); drawList();
+    return h('section', { class: 'screen' },
+      header('Study', 'Browse your bank', 'Read through questions at your own pace. Reveal an answer when you’re ready.'),
+      progressEl,
+      h('div', { class: 'card stack pad-lg' },
+        search,
+        subs.length > 1 ? chipField('Subjects', subs, st.subjects, subCounts,
+          function () { st.subjects = []; st.limit = STUDY_PAGE; render(); }, function (v) { toggle(st.subjects, v); }) : null,
+        topics.length > 1 ? chipField('Topics', topics, st.topics, topicCounts,
+          function () { st.topics = []; st.limit = STUDY_PAGE; render(); }, function (v) { toggle(st.topics, v); }, true) : null,
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Show'),
+          seg([{ value: 'all', label: 'All' }, { value: 'unstudied', label: 'Not studied' }, { value: 'studied', label: 'Studied' }],
+            st.status, function (v) { st.status = v; st.limit = STUDY_PAGE; render(); }, 'Studied filter')),
+        switchRow('Show all answers', 'Reveal every answer and rationale at once', st.revealAll, function (v) { st.revealAll = v; render(); })),
+      countEl,
+      listEl);
+  };
+
   var NAV = [
     { screen: 'library', label: 'Library', icon: 'book' },
     { screen: 'setup', label: 'Play', icon: 'play' },
+    { screen: 'study', label: 'Study', icon: 'study' },
     { screen: 'stats', label: 'Stats', icon: 'chart' },
     { screen: 'settings', label: 'Settings', icon: 'sliders' }
   ];

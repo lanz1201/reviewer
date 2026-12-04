@@ -1,7 +1,9 @@
 [
   {
     "id": "01M636NB7B98TX83TEP8E2JZHA",
-    "tags": ["PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES"],
+    "tags": [
+      "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES"
+    ],
     "stem": "Which developing agent rapidly produces the gray tones (lighter densities) of the radiographic image?",
     "itemType": "MCQ",
     "isSata": false,
@@ -10,104 +12,287 @@
     "subjectName": "IMAGE PRODUCTION AND EVALUATION",
     "topicName": "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES",
     "choices": [
-      { "id": "01M636NB7CXAP83QSPQXQ23JS6", "label": "A", "text": "Phenidone", "imageUrl": null, "imageAlt": null },
-      { "id": "01M636NB7CXAP83QSPQXQ23JS5", "label": "B", "text": "Hydroquinone", "imageUrl": null, "imageAlt": null },
-      { "id": "01M636NB7CXAP83QSPQXQ23JS3", "label": "C", "text": "Glutaraldehyde", "imageUrl": null, "imageAlt": null },
-      { "id": "01M636NB7CXAP83QSPQXQ23JS4", "label": "D", "text": "Potassium alum", "imageUrl": null, "imageAlt": null }
+      {
+        "id": "01M636NB7CXAP83QSPQXQ23JS6",
+        "label": "A",
+        "text": "Phenidone",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01M636NB7CXAP83QSPQXQ23JS5",
+        "label": "B",
+        "text": "Hydroquinone",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01M636NB7CXAP83QSPQXQ23JS3",
+        "label": "C",
+        "text": "Glutaraldehyde",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01M636NB7CXAP83QSPQXQ23JS4",
+        "label": "D",
+        "text": "Potassium alum",
+        "imageUrl": null,
+        "imageAlt": null
+      }
     ],
     "correctChoiceId": "01M636NB7CXAP83QSPQXQ23JS6",
-    "correctChoiceIds": ["01M636NB7CXAP83QSPQXQ23JS6"],
+    "correctChoiceIds": [
+      "01M636NB7CXAP83QSPQXQ23JS6"
+    ],
     "correctAnswerText": "A. Phenidone",
     "rationale": "Phenidone is the fast-acting reducing agent that builds the gray tones; hydroquinone acts more slowly and builds the darkest densities.",
-    "imageUrl": null, "imageAlt": null,
-    "firstSeenAt": "2026-12-02T13:54:07.676Z", "lastSeenAt": "2026-12-02T13:54:07.676Z", "timesSeen": 1
+    "imageUrl": null,
+    "imageAlt": null,
+    "firstSeenAt": "2026-12-02T13:54:07.676Z",
+    "lastSeenAt": "2026-12-02T13:54:07.676Z",
+    "timesSeen": 1
+  },
+  {
+    "id": "SAMPLE-MATH-ISL",
+    "tags": [
+      "RADIATION PHYSICS"
+    ],
+    "stem": "Using the inverse square law, $\\frac{I_1}{I_2} = \\left(\\frac{d_2}{d_1}\\right)^2$, what is the new intensity if the distance doubles from an original intensity of $I_1 = 40$ mR? (Film costs $5 and $10 here, which stay as dollar signs.)",
+    "itemType": "MCQ",
+    "isSata": false,
+    "ngnLayout": null,
+    "difficulty": "MEDIUM",
+    "subjectName": "RADIATION PHYSICS",
+    "topicName": "INVERSE SQUARE LAW",
+    "choices": [
+      {
+        "id": "m1",
+        "label": "A",
+        "text": "$10$ mR",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "m2",
+        "label": "B",
+        "text": "$20$ mR",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "m3",
+        "label": "C",
+        "text": "\\(80\\) mR",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "m4",
+        "label": "D",
+        "text": "$$I_2 = 160\\ \\text{mR}$$",
+        "imageUrl": null,
+        "imageAlt": null
+      }
+    ],
+    "correctChoiceId": "m1",
+    "correctChoiceIds": [
+      "m1"
+    ],
+    "correctAnswerText": "10 mR",
+    "rationale": "Doubling the distance gives a quarter of the intensity:\n\\[ I_2 = I_1 \\left(\\frac{d_1}{d_2}\\right)^2 = 40 \\times \\left(\\tfrac{1}{2}\\right)^2 = 10\\ \\text{mR} \\]\nA literal \\$ sign stays as is.",
+    "imageUrl": null,
+    "firstSeenAt": null,
+    "lastSeenAt": null,
+    "timesSeen": 0
   },
   {
     "id": "SAMPLE-0002",
-    "tags": ["PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES"],
+    "tags": [
+      "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES"
+    ],
     "stem": "Which agent in the fixer hardens the gelatin emulsion?",
-    "itemType": "MCQ", "isSata": false, "ngnLayout": null, "difficulty": "EASY",
+    "itemType": "MCQ",
+    "isSata": false,
+    "ngnLayout": null,
+    "difficulty": "EASY",
     "subjectName": "IMAGE PRODUCTION AND EVALUATION",
     "topicName": "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES",
     "choices": [
-      { "id": "S2A", "label": "A", "text": "Ammonium thiosulfate" },
-      { "id": "S2B", "label": "B", "text": "Potassium alum" },
-      { "id": "S2C", "label": "C", "text": "Acetic acid" },
-      { "id": "S2D", "label": "D", "text": "Sodium sulfite" }
+      {
+        "id": "S2A",
+        "label": "A",
+        "text": "Ammonium thiosulfate"
+      },
+      {
+        "id": "S2B",
+        "label": "B",
+        "text": "Potassium alum"
+      },
+      {
+        "id": "S2C",
+        "label": "C",
+        "text": "Acetic acid"
+      },
+      {
+        "id": "S2D",
+        "label": "D",
+        "text": "Sodium sulfite"
+      }
     ],
-    "correctChoiceId": "S2B", "correctChoiceIds": ["S2B"],
+    "correctChoiceId": "S2B",
+    "correctChoiceIds": [
+      "S2B"
+    ],
     "rationale": "Potassium alum is the fixer's hardener. Ammonium thiosulfate is the clearing agent, acetic acid the activator (neutralizer) and sodium sulfite the preservative.",
-    "lastSeenAt": "2026-12-02T14:00:00.000Z", "timesSeen": 1
+    "lastSeenAt": "2026-12-02T14:00:00.000Z",
+    "timesSeen": 1
   },
   {
     "id": "SAMPLE-0003",
     "stem": "Increasing the source-to-image distance (SID) while keeping technique the same will:",
-    "itemType": "MCQ", "isSata": false, "ngnLayout": null, "difficulty": "MEDIUM",
+    "itemType": "MCQ",
+    "isSata": false,
+    "ngnLayout": null,
+    "difficulty": "MEDIUM",
     "subjectName": "IMAGE PRODUCTION AND EVALUATION",
     "topicName": "RADIOGRAPHIC TECHNIQUE",
     "choices": [
-      { "id": "S3A", "text": "Increase receptor exposure" },
-      { "id": "S3B", "text": "Decrease receptor exposure" },
-      { "id": "S3C", "text": "Increase magnification" },
-      { "id": "S3D", "text": "Increase focal spot blur" }
+      {
+        "id": "S3A",
+        "text": "Increase receptor exposure"
+      },
+      {
+        "id": "S3B",
+        "text": "Decrease receptor exposure"
+      },
+      {
+        "id": "S3C",
+        "text": "Increase magnification"
+      },
+      {
+        "id": "S3D",
+        "text": "Increase focal spot blur"
+      }
     ],
-    "correctChoiceIds": ["S3B"],
+    "correctChoiceIds": [
+      "S3B"
+    ],
     "rationale": "By the inverse square law, intensity falls with the square of distance, so receptor exposure decreases. A longer SID also reduces magnification and focal spot blur.",
     "lastSeenAt": "2026-12-02T14:01:00.000Z"
   },
   {
     "id": "SAMPLE-0004",
     "stem": "Which of the following are interactions of x-rays with matter in the diagnostic range? Select all that apply.",
-    "itemType": "MCQ", "isSata": true, "ngnLayout": null, "difficulty": "MEDIUM",
+    "itemType": "MCQ",
+    "isSata": true,
+    "ngnLayout": null,
+    "difficulty": "MEDIUM",
     "subjectName": "RADIATION PHYSICS",
     "topicName": "X-RAY INTERACTIONS",
     "choices": [
-      { "id": "S4A", "text": "Photoelectric absorption" },
-      { "id": "S4B", "text": "Compton scattering" },
-      { "id": "S4C", "text": "Pair production" },
-      { "id": "S4D", "text": "Coherent (classical) scattering" }
+      {
+        "id": "S4A",
+        "text": "Photoelectric absorption"
+      },
+      {
+        "id": "S4B",
+        "text": "Compton scattering"
+      },
+      {
+        "id": "S4C",
+        "text": "Pair production"
+      },
+      {
+        "id": "S4D",
+        "text": "Coherent (classical) scattering"
+      }
     ],
-    "correctChoiceIds": ["S4A", "S4B", "S4D"],
+    "correctChoiceIds": [
+      "S4A",
+      "S4B",
+      "S4D"
+    ],
     "rationale": "Photoelectric, Compton and coherent interactions all occur in the diagnostic range. Pair production needs at least 1.02 MeV, far above diagnostic energies.",
     "lastSeenAt": "2026-12-02T14:02:00.000Z"
   },
   {
     "id": "SAMPLE-0005",
     "stem": "The unit of absorbed dose in the SI system is the:",
-    "itemType": "MCQ", "isSata": false, "ngnLayout": null, "difficulty": "EASY",
+    "itemType": "MCQ",
+    "isSata": false,
+    "ngnLayout": null,
+    "difficulty": "EASY",
     "subjectName": "RADIATION PHYSICS",
     "topicName": "RADIATION UNITS",
     "choices": [
-      { "id": "S5A", "text": "Gray (Gy)" },
-      { "id": "S5B", "text": "Sievert (Sv)" },
-      { "id": "S5C", "text": "Becquerel (Bq)" },
-      { "id": "S5D", "text": "Coulomb per kilogram (C/kg)" }
+      {
+        "id": "S5A",
+        "text": "Gray (Gy)"
+      },
+      {
+        "id": "S5B",
+        "text": "Sievert (Sv)"
+      },
+      {
+        "id": "S5C",
+        "text": "Becquerel (Bq)"
+      },
+      {
+        "id": "S5D",
+        "text": "Coulomb per kilogram (C/kg)"
+      }
     ],
-    "correctChoiceIds": ["S5A"],
+    "correctChoiceIds": [
+      "S5A"
+    ],
     "rationale": "The gray (1 J/kg) measures absorbed dose. The sievert is for equivalent/effective dose, the becquerel for activity and C/kg for exposure in air.",
     "lastSeenAt": "2026-12-02T14:03:00.000Z"
   },
   {
     "id": "SAMPLE-0006",
     "stem": "Which interaction is primarily responsible for occupational exposure of the radiographer?",
-    "itemType": "MCQ", "isSata": false, "ngnLayout": null, "difficulty": "HARD",
+    "itemType": "MCQ",
+    "isSata": false,
+    "ngnLayout": null,
+    "difficulty": "HARD",
     "subjectName": "RADIATION PHYSICS",
     "topicName": "X-RAY INTERACTIONS",
     "choices": [
-      { "id": "S6A", "text": "Photoelectric absorption" },
-      { "id": "S6B", "text": "Compton scattering" },
-      { "id": "S6C", "text": "Coherent scattering" },
-      { "id": "S6D", "text": "Photodisintegration" }
+      {
+        "id": "S6A",
+        "text": "Photoelectric absorption"
+      },
+      {
+        "id": "S6B",
+        "text": "Compton scattering"
+      },
+      {
+        "id": "S6C",
+        "text": "Coherent scattering"
+      },
+      {
+        "id": "S6D",
+        "text": "Photodisintegration"
+      }
     ],
-    "correctChoiceIds": ["S6B"],
+    "correctChoiceIds": [
+      "S6B"
+    ],
     "rationale": "Compton scatter leaves the patient in all directions and is the main source of occupational exposure. Photoelectric absorption deposits energy in the patient and produces no significant scatter.",
     "lastSeenAt": "2026-12-02T14:04:00.000Z"
   },
   {
     "id": "SAMPLE-NGN-SKIPPED",
     "stem": "Drag each step into the correct order.",
-    "itemType": "ORDERING", "isSata": false, "ngnLayout": { "kind": "ordering" },
-    "subjectName": "RADIATION PHYSICS", "topicName": "X-RAY INTERACTIONS",
-    "choices": [], "correctChoiceIds": []
+    "itemType": "ORDERING",
+    "isSata": false,
+    "ngnLayout": {
+      "kind": "ordering"
+    },
+    "subjectName": "RADIATION PHYSICS",
+    "topicName": "X-RAY INTERACTIONS",
+    "choices": [],
+    "correctChoiceIds": []
   }
 ]

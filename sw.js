@@ -1,7 +1,7 @@
 /* Offline Reviewer — service worker.
    Only runs when the folder is served over http(s) (or localhost); never on file://.
    Bump VERSION whenever any file in ASSETS changes, so installed copies update. */
-const VERSION = 'v4';
+const VERSION = 'v9';
 const CACHE = 'reviewer-' + VERSION;
 const ASSETS = [
   './',
