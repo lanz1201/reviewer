@@ -1,0 +1,125 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Offline Reviewer question file",
+  "description": "A list of multiple-choice questions for the Offline Reviewer. The file can be a plain array of questions, or an object with the list under \"questions\" (use the object form when you want a \"$schema\" line).",
+  "oneOf": [
+    { "type": "array", "items": { "$ref": "#/definitions/question" } },
+    {
+      "type": "object",
+      "properties": {
+        "$schema": { "type": "string" },
+        "title": { "type": "string", "description": "Optional name for the file. Not used by the app." },
+        "questions": { "type": "array", "items": { "$ref": "#/definitions/question" } },
+        "items": { "type": "array", "items": { "$ref": "#/definitions/question" }, "description": "Alternative to \"questions\"." },
+        "data": { "type": "array", "items": { "$ref": "#/definitions/question" }, "description": "Alternative to \"questions\"." }
+      },
+      "anyOf": [{ "required": ["questions"] }, { "required": ["items"] }, { "required": ["data"] }]
+    }
+  ],
+  "definitions": {
+    "richText": {
+      "type": "string",
+      "description": "Text with optional LaTeX: $inline$, \\(inline\\), $$display$$, \\[display\\]. In JSON, write each backslash twice: \"\\\\frac{1}{2}\"."
+    },
+    "formattedText": {
+      "type": "string",
+      "description": "Markdown and simple HTML, plus LaTeX. \\n is a line break, \\n\\n starts a new paragraph. Supported: **bold**, *italic*, ~~strike~~, ==highlight==, `code`, [link](https://…), ![image](images/x.png), lists (- or 1.), > quotes, # headings, --- rules, | tables |, and tags such as <b>, <i>, <u>, <sub>, <sup>, <br>, <img src>, <ul>/<li>, <table>. Scripts, styles and event attributes are removed."
+    },
+    "imageRef": {
+      "type": ["string", "null"],
+      "description": "Where the image is: a file name or relative path (\"xray-12.png\", \"images/xray-12.png\") for an image file you load in the Library with the JSON or its folder; a web address (https://…, saved for offline use when the host allows); or a data:image/… URI (works anywhere)."
+    },
+    "image": {
+      "oneOf": [
+        { "$ref": "#/definitions/imageRef" },
+        {
+          "type": "object",
+          "properties": {
+            "src": { "$ref": "#/definitions/imageRef" },
+            "url": { "$ref": "#/definitions/imageRef", "description": "Same as \"src\"." },
+            "alt": { "type": "string", "description": "Text description of the image." }
+          }
+        }
+      ]
+    },
+    "choiceRef": {
+      "description": "A choice id, a letter by position (\"A\", \"B\"…), or the exact choice text (case ignored).",
+      "type": "string"
+    },
+    "choice": {
+      "oneOf": [
+        { "$ref": "#/definitions/richText", "description": "Choice text. Its id becomes its letter: A, B, C…" },
+        {
+          "type": "object",
+          "required": ["text"],
+          "properties": {
+            "id": { "type": ["string", "number"], "description": "Optional. Defaults to \"label\", then to the letter by position (A, B, C…)." },
+            "label": { "type": "string", "description": "Not shown: letters are always assigned by the order on screen. Used as the id when \"id\" is missing." },
+            "text": { "$ref": "#/definitions/richText", "description": "The choice text. Required; a choice with empty text is dropped." },
+            "correct": { "type": "boolean", "description": "Mark this choice as correct. Used only when the question has no correctChoiceIds, correctChoiceId or answer." },
+            "isCorrect": { "type": "boolean", "description": "Same as \"correct\"." },
+            "rationale": { "$ref": "#/definitions/formattedText", "description": "Why this choice is right or wrong. Shown under the general rationale after answering, and beside the choice in Review and Browse." },
+            "explanation": { "$ref": "#/definitions/formattedText", "description": "Same as the choice's \"rationale\"." },
+            "imageUrl": { "$ref": "#/definitions/imageRef", "description": "An image shown in the choice, under its text. A choice can be image-only (empty text)." },
+            "image": { "$ref": "#/definitions/image", "description": "Same as \"imageUrl\"; can also be { \"src\", \"alt\" }." },
+            "imageAlt": { "type": ["string", "null"], "description": "Text description of the choice image, for screen readers." }
+          }
+        }
+      ]
+    },
+    "question": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": ["string", "number"],
+          "description": "Unique and stable id. Optional: when missing, one is made from the stem and choices, so re-importing the same question updates it instead of duplicating it. Reusing an id for a different question replaces the older one (the import report warns about it)."
+        },
+        "stem": { "$ref": "#/definitions/richText", "description": "The question. Required (or use \"question\")." },
+        "question": { "$ref": "#/definitions/richText", "description": "Same as \"stem\"." },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/definitions/choice" },
+          "description": "At least 2 choices: plain strings or objects."
+        },
+        "answer": {
+          "description": "The correct answer: a letter (\"B\"), several letters (\"A, C\" or [\"A\", \"C\"]), a choice id, or the exact choice text.",
+          "oneOf": [
+            { "$ref": "#/definitions/choiceRef" },
+            { "type": "array", "items": { "$ref": "#/definitions/choiceRef" }, "minItems": 1 }
+          ]
+        },
+        "correctChoiceId": { "$ref": "#/definitions/choiceRef", "description": "The correct choice. Overridden by correctChoiceIds." },
+        "correctChoiceIds": {
+          "type": "array", "items": { "$ref": "#/definitions/choiceRef" }, "minItems": 1,
+          "description": "Correct choices. Takes priority over correctChoiceId, answer and choice flags. More than one makes the question select-all-that-apply."
+        },
+        "isSata": { "type": "boolean", "description": "Select all that apply. Also on automatically when there is more than one correct answer." },
+        "rationale": { "$ref": "#/definitions/formattedText", "description": "The general explanation, shown after answering." },
+        "explanation": { "$ref": "#/definitions/formattedText", "description": "Same as \"rationale\"." },
+        "subjectName": { "type": "string", "description": "Subject for filtering and stats. Defaults to \"Uncategorized\"." },
+        "subject": { "type": "string", "description": "Same as \"subjectName\"." },
+        "topicName": { "type": "string", "description": "Topic. Defaults to the first tag, then \"General\"." },
+        "topic": { "type": "string", "description": "Same as \"topicName\"." },
+        "tags": { "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "string" }] },
+        "difficulty": { "type": "string", "description": "Any label, e.g. EASY, MEDIUM, HARD. Shown in capitals. Missing means unrated (no badge).", "examples": ["EASY", "MEDIUM", "HARD"] },
+        "lockOrder": {
+          "type": "boolean",
+          "description": "true keeps the choices in the written order even when shuffling is on; false always allows shuffling. When missing, the order is kept automatically if a choice says things like \"All of the above\" or \"Both A and B\"."
+        },
+        "shuffleChoices": { "type": "boolean", "description": "Opposite of lockOrder: false keeps the written order." },
+        "itemType": { "type": "string", "description": "Only \"MCQ\" is supported; other types are skipped.", "enum": ["MCQ", "mcq"] },
+        "ngnLayout": { "type": "null", "description": "Must be null or missing; next-gen layouts are skipped." },
+        "lastSeenAt": { "type": "string", "description": "ISO date. On re-import, a copy with an older lastSeenAt doesn't replace a newer one." },
+        "imageUrl": { "$ref": "#/definitions/imageRef", "description": "An image shown under the stem. Tap to enlarge." },
+        "image": { "$ref": "#/definitions/image", "description": "Same as \"imageUrl\"; can also be { \"src\", \"alt\" }." },
+        "images": { "type": "array", "items": { "$ref": "#/definitions/image" }, "description": "Several images under the stem, in order." },
+        "imageAlt": { "type": ["string", "null"], "description": "Text description of the question image, for screen readers and the enlarged view." }
+      },
+      "allOf": [
+        { "anyOf": [{ "required": ["stem"] }, { "required": ["question"] }] },
+        { "required": ["choices"] }
+      ]
+    }
+  }
+}
