@@ -33,6 +33,18 @@
   // Question bank: IndexedDB, with localStorage as a fallback ---------------
   var DB_NAME = 'offline-reviewer', DB_STORE = 'questions', IMG_STORE = 'images';
   var db = null;
+  // Startup trouble shown on the loading screen: null, 'slow' or 'blocked'. `down` means the
+  // saved bank couldn't be opened and this session runs without it.
+  var dbState = { note: null, down: false, skip: null };
+  function setLoadNote(kind) { dbState.note = kind; if (S.screen === 'loading') render(); }
+  // Browsers can leave a file read or a database call waiting forever (a file moved or changed
+  // after it was chosen, a stuck save). Everything that could hang goes through this.
+  function withTimeout(p, ms, what) {
+    var timer;
+    return Promise.race([p, new Promise(function (_, reject) {
+      timer = setTimeout(function () { var e = new Error(what + ' took too long'); e.name = 'TimeoutError'; reject(e); }, ms);
+    })]).finally(function () { clearTimeout(timer); });
+  }
   function openDB() {
     return new Promise(function (resolve, reject) {
       if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
@@ -50,27 +62,41 @@
       };
       req.onerror = function () { reject(req.error); };
       // An older copy open in another tab holds the database: wait for it rather than open an empty bank.
-      req.onblocked = function () { toast('Close other Reviewer tabs or windows to finish updating.'); };
+      req.onblocked = function () { setLoadNote('blocked'); };
     });
   }
   function idbAll(store) {
-    return new Promise(function (resolve, reject) {
+    return withTimeout(new Promise(function (resolve, reject) {
       var r = db.transaction(store || DB_STORE, 'readonly').objectStore(store || DB_STORE).getAll();
       r.onsuccess = function () { resolve(r.result || []); };
       r.onerror = function () { reject(r.error); };
-    });
+    }), 20000, 'Reading saved data');
   }
   function idbWrite(fn, store) {
-    return new Promise(function (resolve, reject) {
+    return withTimeout(new Promise(function (resolve, reject) {
       var tx = db.transaction(store || DB_STORE, 'readwrite');
       fn(tx.objectStore(store || DB_STORE));
       tx.oncomplete = function () { resolve(); };
       tx.onerror = function () { reject(tx.error); };
       tx.onabort = function () { reject(tx.error); };
-    });
+    }), 60000, 'Saving');
   }
   async function loadBank() {
-    try { db = await openDB(); } catch (e) { db = null; }
+    var opening = openDB();
+    var slow = setTimeout(function () { if (!dbState.note) setLoadNote('slow'); }, 5000);
+    try {
+      // Waits for the database, unless the person chooses to go on without it (loading screen).
+      db = await Promise.race([opening, new Promise(function (resolve) { dbState.skip = function () { resolve(null); }; })]);
+      if (!db) {
+        dbState.down = true;
+        opening.then(function (d) {
+          d.close();
+          toast('Your saved questions can be opened now.', { label: 'Reload', run: function () { location.reload(); } });
+        }, function () {});
+      }
+    } catch (e) { db = null; }
+    clearTimeout(slow);
+    dbState.note = null; dbState.skip = null;
     var legacy = load(KEYS.bank, null);
     if (!db) { bank = legacy || {}; return; }
     try {
@@ -84,18 +110,19 @@
       all.forEach(function (q) { bank[q.id] = q; });
       try { (await idbAll(IMG_STORE)).forEach(function (r) { images[r.key] = r; }); } catch (e) { /* images are optional */ }
     } catch (e) {
-      db = null; bank = legacy || {};
+      // The database opened but can't be read: run on what we have and say so in the Library.
+      db = null; dbState.down = true; bank = legacy || {};
     }
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   }
+  // Resolves to '' when saved, or a short reason when not (never rejects).
   function persistItems(items) {
     save(KEYS.files, files);
     if (db) {
       return idbWrite(function (st) { items.forEach(function (q) { st.put(q); }); })
-        .catch(function (e) { toast('Could not save questions on this device (' + ((e && e.name) || 'error') + ')'); });
+        .then(function () { return ''; }, function (e) { return (e && e.name) || 'error'; });
     }
-    if (!save(KEYS.bank, bank)) toast('The bank is too big to keep between visits. Reload your files next time.');
-    return Promise.resolve();
+    return Promise.resolve(save(KEYS.bank, bank) ? '' : 'too big for this browser’s small storage');
   }
   function persistClear() {
     save(KEYS.files, files);
@@ -158,9 +185,18 @@
       images[r.key] = r;
     });
     mdCache.clear();
-    if (!db || !recs.length) return Promise.resolve();
+    // Resolves to '' when saved, or a short reason (they still show until the app is closed).
+    if (!recs.length) return Promise.resolve('');
+    if (!db) return Promise.resolve('no device storage');
     return idbWrite(function (st) { recs.forEach(function (r) { st.put(r); }); }, IMG_STORE)
-      .catch(function (e) { toast('Could not save images on this device (' + ((e && e.name) || 'error') + ')'); });
+      .then(function () { return ''; }, function (e) { return (e && e.name) || 'error'; });
+  }
+  var IMG_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+    svg: 'image/svg+xml', avif: 'image/avif', bmp: 'image/bmp', ico: 'image/x-icon' };
+  function imageType(name, type) {
+    if (/^image\//.test(type || '')) return type;
+    var m = IMG_EXT.exec(name || '');
+    return m ? IMG_TYPES[m[1].toLowerCase()] : 'application/octet-stream';
   }
   function clearImages() {
     Object.keys(imageUrls).forEach(function (k) { URL.revokeObjectURL(imageUrls[k]); });
@@ -201,18 +237,24 @@
     async function worker() {
       while (i < urls.length) {
         var url = urls[i++];
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
         try {
-          var res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+          var res = await withTimeout(fetch(url, { mode: 'cors', credentials: 'omit', signal: ctl ? ctl.signal : undefined }), 25000, 'Image download');
           if (!res.ok) continue;
-          var blob = await res.blob();
-          if (!/^image\//.test(blob.type) && !IMG_EXT.test(url.split(/[?#]/)[0])) continue;
-          await putImages([{ key: url, name: baseName(url.split(/[?#]/)[0]), blob: blob, type: blob.type, at: Date.now() }]);
+          var blob = await withTimeout(res.blob(), 25000, 'Image download');
+          var name = baseName(url.split(/[?#]/)[0]);
+          if (!/^image\//.test(blob.type) && !IMG_EXT.test(name)) continue;
+          var type = imageType(name, blob.type);
+          if (blob.type !== type) blob = new Blob([blob], { type: type });
+          if (await putImages([{ key: url, name: name, blob: blob, type: type, at: Date.now() }])) continue;
           saved++;
-        } catch (e) { /* blocked or offline: stays online-only */ }
+        } catch (e) { /* blocked, offline or too slow: stays online-only */ }
+        finally { clearTimeout(timer); }
       }
     }
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    fetchingImages = false;
+    try { await Promise.all([worker(), worker(), worker(), worker()]); }
+    finally { fetchingImages = false; }
     if (saved) { toast('Saved ' + plural(saved, 'web image') + ' for offline use'); render(); }
   }
   function saveProgress() { save(KEYS.progress, progress); }
@@ -728,14 +770,24 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
-  function readFile(file) {
-    return new Promise(function (resolve, reject) {
+  // Reads a chosen file. Rejects with name 'ReadError' when the file can't be read (moved,
+  // renamed, deleted or changed after it was chosen), including when the read never finishes.
+  var readStalled = 0; // after one read hangs, give the rest of the batch less time
+  function readAs(file, how) {
+    var p = new Promise(function (resolve, reject) {
       var r = new FileReader();
-      r.onload = function () { resolve(String(r.result)); };
-      r.onerror = function () { reject(r.error); };
-      r.readAsText(file);
+      r.onload = function () { resolve(r.result); };
+      r.onerror = r.onabort = function () { reject(r.error || new Error('read failed')); };
+      try { r[how](file); } catch (e) { reject(e); }
+    });
+    var ms = (Date.now() - readStalled < 60000 ? 4000 : 20000) + Math.round((file.size || 0) / 50000);
+    return withTimeout(p, ms, 'Reading ' + file.name).then(function (v) { readStalled = 0; return v; }, function (e) {
+      if (e && e.name === 'TimeoutError') readStalled = Date.now();
+      var err = new Error(file.name + ' could not be read'); err.name = 'ReadError'; err.cause = e; throw err;
     });
   }
+  function readFile(file) { return readAs(file, 'readAsText').then(String); }
+  var READ_FAIL = ': could not be read. It was moved, renamed, deleted or changed after you chose it. Choose it again.';
 
   // ---------------------------------------------------------------------------
   // Import: parse, normalize, merge
@@ -896,28 +948,68 @@
   function choiceSig(q) { return q.choices.map(function (c) { return normText(c.text) + (c.image ? '\u0003' + c.image.src : ''); }).sort().join('\u0001'); }
   function sameQuestion(a, b) { return stemSig(a) === stemSig(b) || choiceSig(a) === choiceSig(b); }
   function snippet(s, n) { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > (n || 90) ? s.slice(0, (n || 90) - 1) + '…' : s; }
-  async function importFiles(fileList) {
+  // Imports run one after another, so a second drop waits for the first instead of mixing with it.
+  var importQueue = Promise.resolve();
+  function importFiles(fileList) {
+    var run = importQueue.then(function () { return importNow(fileList); });
+    importQueue = run.catch(function () {});
+    return run;
+  }
+  async function importNow(fileList) {
     var report = { added: 0, updated: 0, unchanged: 0, skipped: 0, reasons: {}, errors: [],
       clashes: [], repeats: 0, lookalikes: [], images: 0 };
-    // Image files first, so the questions that use them find them.
+    var changed = [];
+    var busy = setTimeout(function () { toast('Reading ' + plural(fileList.length, 'file') + '…'); }, 400);
+    try {
+      await importInto(fileList, report, changed);
+    } catch (e) {
+      report.errors.push('The import stopped early: ' + ((e && e.message) || e) + '. Whatever was read before that is kept.');
+    } finally { clearTimeout(busy); }
+    var saveFail = changed.length ? await persistItems(changed) : '';
+    if (saveFail) report.errors.push('The questions could not be saved on this device (' + saveFail + '). They work until you close the app; load the files again next time.');
+    S.lastImport = report;
+    render();
+    var total = report.added + report.updated + report.unchanged;
+    var imgNote = report.images ? plural(report.images, 'image') : '';
+    var problems = report.errors.length ? ' · ' + plural(report.errors.length, 'problem') + ', see Last import' : '';
+    toast((!total ? (imgNote ? 'Added ' + imgNote : 'No questions loaded')
+      : report.clashes.length ? 'Loaded ' + plural(total, 'question') + ' · ' + plural(report.clashes.length, 'id clash', 'id clashes') + (problems ? '' : ', see Last import')
+      : 'Loaded ' + plural(total, 'question') + (imgNote ? ' and ' + imgNote : '')) + problems);
+    // Save the web images these questions use, so they show offline too.
+    var web = {};
+    changed.forEach(function (q) { imageRefs(q).forEach(function (src) { if (isRemote(src) && !images[src]) web[src] = 1; }); });
+    saveWebImages(Object.keys(web));
+  }
+  async function importInto(fileList, report, changed) {
+    // Image files first, so the questions that use them find them. Each is copied into memory
+    // now: a file that's moved or changed later can't break the saved copy.
     var imgFiles = [], dataFiles = [];
     fileList.forEach(function (f) { (isImageFile(f) ? imgFiles : dataFiles).push(f); });
-    if (imgFiles.length) {
-      await putImages(imgFiles.map(function (f) {
-        var path = f.relPath || f.webkitRelativePath || f.name;
-        return { key: localKey(path), name: f.name, blob: f, type: f.type, at: Date.now() };
-      }));
-      report.images = imgFiles.length;
+    var recs = [];
+    for (var k = 0; k < imgFiles.length; k++) {
+      var im = imgFiles[k];
+      try {
+        var type = imageType(im.name, im.type);
+        var blob = new Blob([await readAs(im, 'readAsArrayBuffer')], { type: type });
+        recs.push({ key: localKey(im.relPath || im.webkitRelativePath || im.name), name: im.name, blob: blob, type: type, at: Date.now() });
+      } catch (e) { report.errors.push((im.relPath || im.webkitRelativePath || im.name) + READ_FAIL); }
+    }
+    if (recs.length) {
+      var imgFail = await putImages(recs);
+      if (imgFail) report.errors.push(plural(recs.length, 'image') + ' could not be saved on this device (' + imgFail + '). They show until you close the app.');
+      report.images = recs.length;
     }
     fileList = dataFiles;
-    var changed = [], seen = {};
+    var seen = {};
     // Lookalikes: same stem and same choices as a question already loaded under another id.
     var bySig = {};
     bankList().forEach(function (q) { bySig[stemSig(q) + '\u0002' + choiceSig(q)] = q.id; });
     for (var f = 0; f < fileList.length; f++) {
       var file = fileList[f];
-      var data;
-      try { data = parseText(await readFile(file)); }
+      var data, text;
+      try { text = await readFile(file); }
+      catch (e) { report.errors.push(file.name + READ_FAIL); continue; }
+      try { data = parseText(text); }
       catch (e) { report.errors.push(file.name + ': not valid JSON'); continue; }
       var list = extractList(data), valid = 0;
       list.forEach(function (raw, pos) {
@@ -947,18 +1039,6 @@
       files = files.filter(function (x) { return x.name !== file.name; });
       files.unshift({ name: file.name, count: valid, at: Date.now() });
     }
-    await persistItems(changed);
-    S.lastImport = report;
-    render();
-    var total = report.added + report.updated + report.unchanged;
-    var imgNote = report.images ? plural(report.images, 'image') : '';
-    toast(!total ? (imgNote ? 'Added ' + imgNote : 'No questions loaded')
-      : report.clashes.length ? 'Loaded ' + plural(total, 'question') + ' · ' + plural(report.clashes.length, 'id clash', 'id clashes') + ', see Last import'
-      : 'Loaded ' + plural(total, 'question') + (imgNote ? ' and ' + imgNote : ''));
-    // Save the web images these questions use, so they show offline too.
-    var web = {};
-    changed.forEach(function (q) { imageRefs(q).forEach(function (src) { if (isRemote(src) && !images[src]) web[src] = 1; }); });
-    saveWebImages(Object.keys(web));
   }
   // Files dropped as a folder: walk it, keeping each file's path inside the folder.
   async function filesFromDrop(dt) {
@@ -968,14 +1048,15 @@
     var out = [];
     async function walk(entry, prefix) {
       if (entry.isFile) {
-        var f = await new Promise(function (res, rej) { entry.file(res, rej); }).catch(function () { return null; });
+        var f = await withTimeout(new Promise(function (res, rej) { entry.file(res, rej); }), 10000, 'Opening a file').catch(function () { return null; });
         if (f && (isImageFile(f) || /\.(json|jsonl)$/i.test(f.name))) { f.relPath = prefix + f.name; out.push(f); }
         return;
       }
       if (!entry.isDirectory) return;
       var reader = entry.createReader(), batch;
       do {
-        batch = await new Promise(function (res) { reader.readEntries(res, function () { res([]); }); });
+        batch = await withTimeout(new Promise(function (res) { reader.readEntries(res, function () { res([]); }); }), 10000, 'Opening a folder')
+          .catch(function () { return []; });
         for (var i = 0; i < batch.length; i++) await walk(batch[i], prefix + entry.name + '/');
       } while (batch.length);
     }
@@ -1314,13 +1395,37 @@
   var SCREENS = {};
 
   SCREENS.loading = function () {
-    return h('section', { class: 'screen' }, h('p', { class: 'caption', style: 'text-align:center;margin-top:30vh' }, 'Opening your question bank…'));
+    var note = dbState.note;
+    var help = note === 'blocked'
+      ? 'Another Reviewer tab or window is still open with an older version, and it is holding your saved questions. Close it (on a phone, close the app from the recent-apps list) and this continues by itself.'
+      : note === 'slow'
+      ? 'This is taking longer than usual. If it doesn’t finish, close every Reviewer tab or window (on a phone, close the app from the recent-apps list) and open it again.'
+      : null;
+    return h('section', { class: 'screen stack', style: 'align-items:center;text-align:center;margin-top:24vh' },
+      h('p', { class: 'caption', style: 'margin:0' }, 'Opening your question bank…'),
+      help ? h('p', { class: 'small muted', style: 'margin:0;max-width:420px' }, help) : null,
+      help ? h('div', { class: 'row wrap', style: 'gap:10px;justify-content:center' },
+        h('button', { type: 'button', class: 'btn btn-outline', onclick: function () { location.reload(); } }, 'Reload'),
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: function () {
+          if (dbState.skip && confirm('Open without your saved questions? Nothing you load now is kept after you close the app, unless the saved questions come back first.')) dbState.skip();
+        } }, 'Open without saved questions')) : null);
   };
+  function dbWarning() {
+    if (!dbState.down) return null;
+    return h('div', { class: 'card import-warn' },
+      h('p', { class: 'small', style: 'margin:0;font-weight:700;color:var(--at-risk-ink)' }, 'Your saved questions couldn’t be opened'),
+      h('p', { class: 'small', style: 'margin:0' }, 'They are not deleted. Close every Reviewer tab or window (on a phone, close the app from the recent-apps list), then open it again. Until then, files you load here are only kept in a small backup store.'),
+      h('button', { type: 'button', class: 'btn btn-outline', style: 'align-self:flex-start;height:32px;font-size:13px', onclick: function () { location.reload(); } }, 'Reload'));
+  }
 
   // Library ------------------------------------------------------------------
   SCREENS.library = function () {
     var input = h('input', { type: 'file', accept: '.json,.jsonl,application/json,image/*', multiple: true,
-      onchange: function (e) { if (e.target.files.length) importFiles(Array.prototype.slice.call(e.target.files)); } });
+      onchange: function (e) {
+        var list = Array.prototype.slice.call(e.target.files);
+        e.target.value = ''; // so choosing the same file again (after editing it) still imports
+        if (list.length) importFiles(list);
+      } });
     var folderInput = h('input', { type: 'file', webkitdirectory: '', multiple: true, hidden: true,
       onchange: function (e) {
         var list = Array.prototype.slice.call(e.target.files).filter(function (f) { return isImageFile(f) || /\.(json|jsonl)$/i.test(f.name); });
@@ -1335,7 +1440,9 @@
     zone.addEventListener('dragleave', function () { zone.classList.remove('over'); });
     zone.addEventListener('drop', function (e) {
       e.preventDefault(); zone.classList.remove('over');
-      filesFromDrop(e.dataTransfer).then(function (list) { if (list.length) importFiles(list); });
+      filesFromDrop(e.dataTransfer).then(function (list) {
+        if (list.length) importFiles(list); else toast('No .json or image files in what you dropped');
+      }, function () { toast('Those files could not be opened. Try choosing them instead.'); });
     });
     var folderBtn = 'webkitdirectory' in folderInput ? h('button', { type: 'button', class: 'btn btn-outline', style: 'align-self:flex-start',
       onclick: function () { folderInput.click(); } }, icon('upload'), 'Choose a folder (questions + images)') : null;
@@ -1398,6 +1505,7 @@
       header('Library', 'Your question bank', n
         ? plural(n, 'question') + ' across ' + plural(subs.length, 'subject') + '. Stored on this device only.'
         : 'Load exported question files to get started. Everything stays on this device.'),
+      dbWarning(),
       zone,
       folderBtn, folderInput,
       installBanner(),
@@ -1935,6 +2043,7 @@
     var progressInput = h('input', { type: 'file', accept: '.json,application/json', style: 'display:none',
       onchange: async function (e) {
         var f = e.target.files[0]; if (!f) return;
+        e.target.value = '';
         try {
           var data = JSON.parse(await readFile(f));
           var incoming = data && data.progress && typeof data.progress === 'object' ? data.progress : null;
@@ -1949,7 +2058,7 @@
           }
           if (data.meta && data.meta.suddenBest > (meta.suddenBest || 0)) { meta.suddenBest = data.meta.suddenBest; save(KEYS.meta, meta); }
           saveProgress(); render(); toast('Progress merged');
-        } catch (err) { toast('That file is not a progress export'); }
+        } catch (err) { toast(err && err.name === 'ReadError' ? f.name + READ_FAIL : 'That file is not a progress export'); }
       } });
     return h('section', { class: 'screen' },
       header('Settings', 'Make it yours'),
@@ -2428,8 +2537,9 @@
 
   applyPrefs();
   render();
-  var bankReady = loadBank().then(function () {
-    S.screen = bankSize() ? 'setup' : 'library';
+  // Whatever happens while opening the bank, leave the loading screen.
+  var bankReady = loadBank().catch(function () { dbState.down = true; }).then(function () {
+    S.screen = bankSize() && !dbState.down ? 'setup' : 'library';
     render();
   });
   // Installed app opened with .json files (Chrome/Edge file handling).
@@ -2437,8 +2547,20 @@
     window.launchQueue.setConsumer(function (params) {
       if (!params.files || !params.files.length) return;
       bankReady
-        .then(function () { return Promise.all(params.files.map(function (f) { return f.getFile(); })); })
-        .then(function (list) { S.screen = 'library'; return importFiles(list); });
+        .then(function () {
+          // A file that was moved or deleted since can't be opened: skip it and say so.
+          return Promise.all(params.files.map(function (f) {
+            return withTimeout(f.getFile(), 10000, 'Opening ' + f.name).catch(function () { return null; });
+          }));
+        })
+        .then(function (list) {
+          var ok = list.filter(Boolean), lost = list.length - ok.length;
+          S.screen = 'library';
+          if (!ok.length) { render(); toast((lost === 1 ? 'That file' : 'Those files') + ' could not be opened. It may have been moved or deleted.'); return; }
+          return importFiles(ok).then(function () {
+            if (lost) toast(plural(lost, 'file') + ' could not be opened (moved or deleted?). The rest loaded.');
+          });
+        });
     });
   }
 })();
