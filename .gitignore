@@ -1,0 +1,13 @@
+# Local backups
+*.bak/
+*.bak
+
+# OS / editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+
+# Dependencies and logs
+node_modules/
+*.log
