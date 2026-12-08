@@ -17,6 +17,8 @@ Open copies download the new version in the background and show **"A new version
 ## Question file format
 The full reference is [`schema.json`](schema.json), and [`sample/handwritten-example.json`](sample/handwritten-example.json) shows every feature. Reviewlution exports work unchanged.
 
+**Writing, converting or generating questions:** see [`QUESTION-GUIDE.md`](QUESTION-GUIDE.md). It covers quality levels from minimum to complete, how to write each part, field mappings for converting other formats, and prompt templates for AI.
+
 ### Smallest file that works
 ```json
 [
@@ -32,6 +34,8 @@ The full reference is [`schema.json`](schema.json), and [`sample/handwritten-exa
 - **The answer:** `correctChoiceIds`, `correctChoiceId`, `answer` or `"correct": true` on the choices; the first one present is used. Each value can be a choice id, a letter (`"B"`, `"A, C"`, `["A", "C"]`) or the exact choice text. More than one correct answer makes the question select-all-that-apply.
 - **`id`:** optional. When it's missing, one is made from the stem and choices, so re-importing a file updates its questions instead of duplicating them. If you give ids, keep each unique across **all** your files: an id reused for a different question replaces the older one.
 - **`rationale`** (or `explanation`): shown after answering. Each choice can have its own `rationale` too.
+- **`takeaway`** (or `bottomLine`), **`pearl`** (or `rememberThis`) and **`strategy`** (`{ "kind": "RECALL", "label": "…" }` or plain text): optional. They appear in the explanation card as Bottom line, Remember this and a strategy chip.
+- **`references`** (or `sources`): optional. A list of plain strings or `{ "author", "year", "title", "edition", "publisher", "chapter", "pages", "url", "note" }`. Shown last in the explanation card under Sources; a title with a `url` becomes a link.
 - **Optional:** `subjectName` / `subject`, `topicName` / `topic`, `tags`, `difficulty` (any label), `isSata`, and `lastSeenAt` (on re-import, an older copy doesn't replace a newer one).
 - **`lockOrder`:** `true` keeps the written choice order even with shuffling on, and `false` always allows shuffling. When it's missing, the order is kept if a choice says something like "All of the above" or "Both A and B".
 

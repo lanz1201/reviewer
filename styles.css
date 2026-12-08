@@ -283,7 +283,6 @@ button:disabled { cursor: default; }
 .verdict-line.ok { color: var(--success-ink); }
 .verdict-line.bad { color: var(--destructive-ink); }
 .why { border-radius: 16px; border: 1px solid var(--border); background: var(--card); padding: 16px; }
-.why-head { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-ink); margin-bottom: 6px; }
 .why p { margin: 0; white-space: pre-wrap; text-wrap: pretty; }
 
 /* Formatted rationale (Markdown / HTML) */
@@ -309,17 +308,29 @@ button:disabled { cursor: default; }
 .md th[align="center"], .md td[align="center"] { text-align: center; }
 .md th[align="right"], .md td[align="right"] { text-align: right; }
 
-/* Per-choice explanations */
-.why-choices { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.why > .why-choices:nth-child(2) { margin-top: 0; padding-top: 0; border-top: 0; }
-.why-choice { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
-.why-choice:not(.mine):not([data-verdict="correct"]) { opacity: .8; }
-.why-letter { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--muted); color: var(--muted-foreground); }
-.why-choice[data-verdict="correct"] .why-letter { background: var(--success-tint); color: var(--success-ink); }
-.why-choice.mine[data-verdict="incorrect"] .why-letter { background: var(--destructive); color: var(--destructive-foreground); }
-.why-choice-label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); margin: 3px 0 2px; }
-.why-choice[data-verdict="correct"] .why-choice-label { color: var(--success-ink); }
-.why-choice.mine[data-verdict="incorrect"] .why-choice-label { color: var(--destructive-ink); }
+/* Summary card: Bottom line, Why, Remember this (all modes) */
+.sum { display: flex; flex-direction: column; gap: 14px; }
+.sum.flat { padding-top: 4px; }
+.sum-sec { display: flex; flex-direction: column; gap: 6px; }
+.sum-sec + .sum-sec { padding-top: 14px; border-top: 1px solid var(--border); }
+.sum-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sum-head h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-ink); }
+.sum-bulb { width: 18px; height: 18px; }
+.sum-chip { padding: 3px 10px; border-radius: 999px; border: 1.5px solid var(--border); font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.sum-takeaway { font-size: 17px; font-weight: 600; line-height: 1.45; }
+.sum-refs { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
+.sum-refs li + li { margin-top: 4px; }
+.sum-refs a { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.sum-pearl { padding: 12px 14px; border-radius: 12px; border-left: 3px solid var(--gold); background: var(--gold-tint); font-style: italic; font-weight: 500; }
+
+/* Practice: each choice's reason inside the choice after the reveal */
+.choice-why { display: block; margin-top: 6px; font-size: 13.5px; font-weight: 400; color: var(--muted-foreground); white-space: normal; }
+.choice-why[hidden] { display: none; }
+.choice[data-state="dim"]:has(.choice-why:not([hidden])) { opacity: .8; }
+.more-reasons { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 2px; border: 0; background: none; color: var(--muted-foreground); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.more-reasons .icon { transition: transform .2s var(--ease-out); }
+.more-reasons[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.more-reasons:focus-visible { outline: 3px solid color-mix(in oklab, var(--gold) 50%, transparent); outline-offset: 2px; border-radius: 6px; }
 .opt-why { font-size: 13px; color: var(--muted-foreground); margin-top: 4px; white-space: normal; }
 .fc-answer .opt-why { font-weight: 400; }
 

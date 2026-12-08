@@ -312,6 +312,7 @@
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     right: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
     left: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
     bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
     file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
@@ -702,26 +703,52 @@
     var ref = img.getAttribute('data-ref') || '';
     img.replaceWith(imgMissing(ref || 'image', isRemote(ref) && !navigator.onLine ? 'Image needs a connection' : 'Image couldn’t load'));
   }, true);
-  // The "Why" card: the general rationale, plus (with opts.choices) each choice's own explanation,
-  // lettered in the order the choices were shown.
-  function whyBox(q, opts) {
+  // The summary card shared by Practice, Review, Study and Flashcards: Bottom line (takeaway),
+  // Why (rationale) and Remember this (pearl), with the strategy as a chip on the first heading.
+  // Per-choice reasons are not here: each mode shows them under the choice they explain.
+  // Sections without data are left out; with none at all the card is not drawn.
+  function strategyText(s) {
+    // "CJMM_STEP" shows as "CJMM step": known acronyms keep their capitals.
+    var kind = s.kind ? s.kind.replace(/[_-]+/g, ' ').toLowerCase().replace(/^./, function (c) { return c.toUpperCase(); })
+      .replace(/\b(cjmm|nclex|ngn|sata|abcs?|uap|lpn|rn)\b/gi, function (w) { return w.toUpperCase().replace(/S$/, 's'); }) : '';
+    return [kind, s.label].filter(Boolean).join(' · ');
+  }
+  // One reference as "Author (Year). Title (ed.). Publisher. Chapter, p. Pages. Note", with the title
+  // linked when there is a web address. Plain-string references are shown as written.
+  // "11" → "11th ed.", "2" → "2nd ed."; any other text is shown as written.
+  function editionText(e) {
+    if (!/^\d+$/.test(e)) return e;
+    var n = +e, suf = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th';
+    return n + suf + ' ed.';
+  }
+  function refNode(r) {
+    if (typeof r === 'string') return document.createTextNode(r);
+    var url = r.url && /^https?:\/\//i.test(r.url) ? r.url : '';
+    var title = r.title ? (url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, r.title) : h('i', null, r.title))
+      : url ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url) : null;
+    var ed = r.edition ? ' (' + editionText(r.edition) + ')' : '';
+    var head = [r.author, r.year ? '(' + r.year + ')' : ''].filter(Boolean).join(' ');
+    var tail = [r.publisher, [r.chapter, r.pages ? 'p. ' + r.pages : ''].filter(Boolean).join(', '), r.note].filter(Boolean);
+    return h('span', null, head ? head + '. ' : '', title, title ? ed + '.' : '', tail.length ? ' ' + tail.join('. ') + '.' : '');
+  }
+  function summaryCard(q, opts) {
     opts = opts || {};
-    var order = opts.order || q.choices.map(function (c) { return c.id; });
-    var picked = opts.picked || [];
-    var byId = {}; q.choices.forEach(function (c) { byId[c.id] = c; });
-    var notes = opts.choices ? order.map(function (cid, i) { return { ch: byId[cid], i: i }; }).filter(function (x) { return x.ch && x.ch.why; }) : [];
-    if (!q.rationale && !notes.length) return null;
-    return h('div', { class: 'why' + (opts.fresh ? ' fresh' : '') },
-      h('div', { class: 'why-head' }, icon('bulb'), 'Why'),
-      q.rationale ? richBlock(q.rationale) : null,
-      notes.length ? h('div', { class: 'why-choices' }, notes.map(function (x) {
-        var ok = q.correct.indexOf(x.ch.id) !== -1, mine = picked.indexOf(x.ch.id) !== -1;
-        return h('div', { class: 'why-choice' + (mine ? ' mine' : ''), 'data-verdict': ok ? 'correct' : 'incorrect' },
-          h('span', { class: 'why-letter mono' }, LETTERS[x.i] || x.i + 1),
-          h('div', { class: 'grow' },
-            h('div', { class: 'why-choice-label' }, ok ? 'Correct' : 'Incorrect', mine ? ' · your answer' : ''),
-            richBlock(x.ch.why)));
-      })) : null);
+    var secs = [];
+    if (q.takeaway) secs.push(['Bottom line', null, richBlock(q.takeaway, 'sum-takeaway')]);
+    if (q.rationale) secs.push(['Why', null, richBlock(q.rationale)]);
+    if (q.pearl) secs.push(['Remember this', icon('bulb', 'sum-bulb'),
+      h('aside', { class: 'sum-pearl', 'aria-label': 'Remember this' }, richBlock(q.pearl))]);
+    if (q.references && q.references.length) secs.push(['Sources', null,
+      h('ol', { class: 'sum-refs' }, q.references.map(function (r) { return h('li', null, refNode(r)); }))]);
+    if (!secs.length) return null;
+    return h('div', { class: 'sum' + (opts.flat ? ' flat' : ' why') + (opts.fresh ? ' fresh' : '') },
+      secs.map(function (s, i) {
+        return h('section', { class: 'sum-sec' },
+          h('div', { class: 'sum-head' },
+            h('h3', null, s[1], s[0]),
+            i === 0 && q.strategy ? h('span', { class: 'sum-chip', title: 'Strategy' }, strategyText(q.strategy)) : null),
+          s[2]);
+      }));
   }
   function icon(name, cls) {
     return h('span', { class: 'icon' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true',
@@ -871,6 +898,25 @@
     d = String(d || '').trim().toUpperCase() || 'UNRATED';
     return DIFF_ALIAS[d] || d;
   }
+  // References: strings, or { title, author, year, edition, publisher, chapter, pages, url, note }.
+  // Kept as plain strings and cleaned objects; anything else is dropped.
+  var REF_KEYS = ['title', 'author', 'year', 'edition', 'publisher', 'chapter', 'pages', 'url', 'note'];
+  function refList(v) {
+    if (v == null || v === '') return [];
+    return (Array.isArray(v) ? v : [v]).map(function (r) {
+      if (typeof r === 'string' || typeof r === 'number') return str(r) || null;
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+      var o = {}, any = false;
+      REF_KEYS.forEach(function (k) {
+        var val = k === 'author' ? firstOf(r, ['author', 'authors']) : k === 'pages' ? firstOf(r, ['pages', 'page'])
+          : k === 'chapter' ? firstOf(r, ['chapter', 'section']) : r[k];
+        if (Array.isArray(val)) val = val.map(str).filter(Boolean).join(', ');
+        val = str(val);
+        if (val) { o[k] = val; any = true; }
+      });
+      return any ? o : null;
+    }).filter(Boolean);
+  }
   function normalize(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { skip: 'Not a question object' };
     var qImages = [];
@@ -953,6 +999,18 @@
       images: qImages,
       lock: lock
     };
+    // Optional extras for the reveal: a one-line bottom line, a memory pearl and a strategy chip.
+    var takeaway = str(firstOf(raw, ['takeaway', 'bottomLine', 'bottom_line']));
+    if (takeaway) item.takeaway = takeaway;
+    var pearl = str(firstOf(raw, ['pearl', 'rememberThis', 'mnemonic']));
+    if (pearl) item.pearl = pearl;
+    var strat = raw.strategy;
+    if (strat && typeof strat === 'object') {
+      var sk = str(strat.kind), sl = str(strat.label);
+      if (sk || sl) item.strategy = { kind: sk, label: sl };
+    } else if (str(strat)) item.strategy = { kind: '', label: str(strat) };
+    var refs = refList(firstOf(raw, ['references', 'sources', 'refs']));
+    if (refs.length) item.references = refs;
     return { item: item };
   }
   // Two copies count as the same question if the stem or the set of choices still matches
@@ -1871,6 +1929,9 @@
     var comboFresh = r.comboFresh; r.comboFresh = false;
     var mult = comboMult(r.streak);
 
+    // After the reveal each choice carries its own reason. Your pick and the correct answer show theirs
+    // at once; the rest wait behind "Show N more reasons".
+    var extraWhys = [];
     var choices = h('div', { class: 'choices', role: q.sata ? 'group' : 'radiogroup', 'aria-label': 'Choices' },
       c.qi.order.map(function (cid, i) {
         var ch = byId[cid];
@@ -1882,12 +1943,28 @@
           else if (isCorrect) { state = 'missed'; mark = icon('check', 'choice-mark'); }
           else state = 'dim';
         } else if (picked) state = 'selected';
+        var whyEl = null;
+        if (r.revealed && ch.why) {
+          whyEl = richBlock(ch.why, 'choice-why');
+          if (!picked && !isCorrect) { whyEl.hidden = true; extraWhys.push(whyEl); }
+        }
         return h('button', { type: 'button', class: 'choice' + (fresh && picked ? ' fresh' : ''), 'data-state': state,
           disabled: r.revealed, 'aria-pressed': String(picked), onclick: function () { pick(cid); } },
           h('span', { class: 'letter' }, LETTERS[i]),
-          h('span', { class: 'choice-text' }, rich(ch.text), ch.image ? imgEl(ch.image, { cls: 'choice-img' }) : null),
+          h('span', { class: 'choice-text' }, rich(ch.text), ch.image ? imgEl(ch.image, { cls: 'choice-img' }) : null, whyEl),
           mark);
       }));
+    var moreReasons = null;
+    if (extraWhys.length) {
+      var moreLabel = 'Show ' + plural(extraWhys.length, 'more reason');
+      moreReasons = h('button', { type: 'button', class: 'more-reasons', 'aria-expanded': 'false',
+        onclick: function () {
+          var open = moreReasons.getAttribute('aria-expanded') !== 'true';
+          extraWhys.forEach(function (el) { el.hidden = !open; });
+          moreReasons.setAttribute('aria-expanded', String(open));
+          moreReasons.lastChild.textContent = open ? 'Hide other reasons' : moreLabel;
+        } }, icon('down'), h('span', null, moreLabel));
+    }
 
     var after = null;
     if (r.revealed) {
@@ -1895,9 +1972,10 @@
       var answerLetters = c.qi.order.map(function (cid, i) { return q.correct.indexOf(cid) !== -1 ? LETTERS[i] : null; }).filter(Boolean).join(', ');
       var last = r.idx >= r.queue.length - 1 || (r.mode === 'sudden' && !ok);
       after = [
+        moreReasons,
         h('div', { class: 'verdict-line ' + (ok ? 'ok' : 'bad') + (fresh ? ' fresh' : '') },
           icon(ok ? 'check' : 'x'), ok ? 'Correct' : (r.mode === 'sudden' ? 'Run over · answer: ' : 'Not quite · answer: ') + (ok ? '' : answerLetters)),
-        whyBox(q, { order: c.qi.order, picked: picks, fresh: fresh, choices: true }),
+        summaryCard(q, { fresh: fresh }),
         h('div', { class: 'sticky-actions' },
           h('button', { class: 'btn btn-flame btn-block', style: 'height:52px;border-radius:16px;font-size:16px', onclick: next },
             last ? 'See results' : 'Next', icon('right')))
@@ -1973,7 +2051,7 @@
             a.image ? imgEl(a.image, { cls: 'choice-img', zoom: true }) : null,
             a.why ? richBlock(a.why, 'opt-why') : null));
         })),
-        q.rationale ? h('div', null, h('div', { class: 'why-head' }, icon('bulb'), 'Why'), richBlock(q.rationale)) : null);
+        summaryCard(q, { flat: true }));
       // Swipe right = got it, left = missed it.
       var startX = null;
       face.addEventListener('pointerdown', function (e) { startX = e.clientX; });
@@ -2131,7 +2209,7 @@
             note ? h('div', { class: 'opt-note', style: 'color:var(--' + (isCorrect ? 'success' : 'destructive') + '-ink)' }, note) : null,
             byId[cid].why ? richBlock(byId[cid].why, 'opt-why') : null));
       })),
-      whyBox(q),
+      summaryCard(q),
       h('div', { class: 'sticky-actions' },
         h('button', { class: 'btn btn-outline', style: 'height:48px;border-radius:16px;flex:1', disabled: i === 0,
           onclick: function () { S.reviewIdx = i - 1; render(); window.scrollTo(0, 0); } }, icon('left'), 'Prev'),
@@ -2676,8 +2754,8 @@
               right ? h('div', { class: 'opt-note', style: 'color:var(--success-ink)' }, 'Correct answer') : null,
               open && ch.why ? richBlock(ch.why, 'opt-why') : null));
         })),
-        open ? whyBox(q) : null,
-        open && !q.rationale && !q.choices.some(function (ch) { return ch.why; }) ? h('p', { class: 'caption', style: 'margin:0' }, 'No rationale in the file for this one.') : null,
+        open ? summaryCard(q) : null,
+        open && !q.rationale && !q.takeaway && !q.pearl && !q.choices.some(function (ch) { return ch.why; }) ? h('p', { class: 'caption', style: 'margin:0' }, 'No rationale in the file for this one.') : null,
         h('div', { class: 'row study-actions' },
           st.revealAll ? null : h('button', { type: 'button', class: 'btn btn-outline', 'aria-expanded': String(open),
             onclick: function () { if (open) delete st.open[q.id]; else st.open[q.id] = 1; juice('flip'); redraw(); } },

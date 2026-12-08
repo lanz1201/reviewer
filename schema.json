@@ -42,6 +42,29 @@
         }
       ]
     },
+    "reference": {
+      "oneOf": [
+        { "type": "string", "description": "A full citation written out, e.g. \"NCSBN & ANA (2019). National Guidelines for Nursing Delegation.\"" },
+        {
+          "type": "object",
+          "description": "Shown as: Author (Year). Title (ed.). Publisher. Chapter, p. Pages. Note. At least one field is needed.",
+          "properties": {
+            "author": { "type": ["string", "array"], "items": { "type": "string" }, "description": "Author(s) or organization. An array is joined with commas." },
+            "authors": { "description": "Same as \"author\"." },
+            "year": { "type": ["string", "number"] },
+            "title": { "type": "string", "description": "Book, guideline, article or web page title. Linked when \"url\" is set." },
+            "edition": { "type": ["string", "number"], "description": "A number (\"11\" shows as \"11th ed.\") or text." },
+            "publisher": { "type": "string" },
+            "chapter": { "type": "string", "description": "Chapter or section, e.g. \"Ch. 14, Infection Prevention\"." },
+            "section": { "description": "Same as \"chapter\"." },
+            "pages": { "type": ["string", "number"], "description": "Page or range, e.g. \"412–415\"." },
+            "page": { "description": "Same as \"pages\"." },
+            "url": { "type": "string", "description": "An https:// address. Only http(s) links are made clickable." },
+            "note": { "type": "string", "description": "What this source supports, e.g. \"Normal adult potassium range\"." }
+          }
+        }
+      ]
+    },
     "choiceRef": {
       "description": "A choice id, a letter by position (\"A\", \"B\"…), or the exact choice text (case ignored).",
       "type": "string"
@@ -58,7 +81,7 @@
             "text": { "$ref": "#/definitions/richText", "description": "The choice text. Required; a choice with empty text is dropped." },
             "correct": { "type": "boolean", "description": "Mark this choice as correct. Used only when the question has no correctChoiceIds, correctChoiceId or answer." },
             "isCorrect": { "type": "boolean", "description": "Same as \"correct\"." },
-            "rationale": { "$ref": "#/definitions/formattedText", "description": "Why this choice is right or wrong. Shown under the general rationale after answering, and beside the choice in Review and Browse." },
+            "rationale": { "$ref": "#/definitions/formattedText", "description": "Why this choice is right or wrong. Shown inside the choice after answering in Practice, and beside the choice in Review and Study." },
             "explanation": { "$ref": "#/definitions/formattedText", "description": "Same as the choice's \"rationale\"." },
             "imageUrl": { "$ref": "#/definitions/imageRef", "description": "An image shown in the choice, under its text. A choice can be image-only (empty text)." },
             "image": { "$ref": "#/definitions/image", "description": "Same as \"imageUrl\"; can also be { \"src\", \"alt\" }." },
@@ -97,8 +120,36 @@
         "isSata": { "type": "boolean", "description": "Select all that apply. Also on automatically when there is more than one correct answer." },
         "rationale": { "$ref": "#/definitions/formattedText", "description": "The general explanation, shown after answering." },
         "explanation": { "$ref": "#/definitions/formattedText", "description": "Same as \"rationale\"." },
-        "subjectName": { "type": "string", "description": "Subject for filtering and stats. Defaults to \"Uncategorized\"." },
-        "subject": { "type": "string", "description": "Same as \"subjectName\"." },
+        "takeaway": { "$ref": "#/definitions/formattedText", "description": "One-line bottom line, shown first in the explanation card." },
+        "bottomLine": { "$ref": "#/definitions/formattedText", "description": "Same as \"takeaway\"." },
+        "pearl": { "$ref": "#/definitions/formattedText", "description": "A short line to memorize, shown under \"Remember this\"." },
+        "rememberThis": { "$ref": "#/definitions/formattedText", "description": "Same as \"pearl\"." },
+        "strategy": {
+          "description": "The test-taking strategy, shown as a chip. Either plain text or { \"kind\", \"label\" }; kind like \"RECALL\" shows as \"Recall\".",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "object", "properties": {
+              "kind": { "type": "string",
+                "description": "One of the kinds in QUESTION-GUIDE.md section 4.8. Core: RECALL, UNDERSTANDING, APPLICATION, CALCULATION, PRIORITIZATION, COMPARISON, IDENTIFICATION, SEQUENCE, NEGATIVE, SAFETY, COMMUNICATION. Nursing adds CJMM_STEP, SCOPE, DELEGATION. Other values are accepted but keep banks inconsistent.",
+                "examples": ["RECALL", "UNDERSTANDING", "APPLICATION", "CALCULATION", "PRIORITIZATION", "COMPARISON", "IDENTIFICATION", "SEQUENCE", "NEGATIVE", "SAFETY", "COMMUNICATION", "CJMM_STEP", "SCOPE", "DELEGATION"] },
+              "label": { "type": "string",
+                "description": "A short instruction, 8 words or fewer, starting with a verb. For CJMM_STEP, start with the step name: \"Recognize cues: spot the finding that's off\"." } } },
+            { "type": "null" }
+          ]
+        },
+        "references": {
+          "description": "The sources that support the correct answer and the rationale. Shown last in the explanation card under \"Sources\". Plain strings or reference objects. Never invent one: leave it out if you can't check it.",
+          "oneOf": [
+            { "type": "array", "items": { "$ref": "#/definitions/reference" } },
+            { "$ref": "#/definitions/reference" },
+            { "type": "null" }
+          ]
+        },
+        "sources": { "description": "Same as \"references\"." },
+        "subjectName": { "type": "string", "description": "Subject for filtering and stats. Defaults to \"Uncategorized\". Grouped by exact text, so spell it the same in every file. Suggestions are the NCLEX Client Needs subjects (QUESTION-GUIDE.md section 4.9); any text works.",
+          "examples": ["Management of Care", "Coordinated Care", "Safety and Infection Control", "Health Promotion and Maintenance", "Psychosocial Integrity", "Basic Care and Comfort", "Pharmacological and Parenteral Therapies", "Reduction of Risk Potential", "Physiological Adaptation"] },
+        "subject": { "type": "string", "description": "Same as \"subjectName\". Suggestions are the NCLEX Client Needs subjects (QUESTION-GUIDE.md section 4.9); any text works.",
+          "examples": ["Management of Care", "Coordinated Care", "Safety and Infection Control", "Health Promotion and Maintenance", "Psychosocial Integrity", "Basic Care and Comfort", "Pharmacological and Parenteral Therapies", "Reduction of Risk Potential", "Physiological Adaptation"] },
         "topicName": { "type": "string", "description": "Topic. Defaults to the first tag, then \"General\"." },
         "topic": { "type": "string", "description": "Same as \"topicName\"." },
         "tags": { "oneOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "string" }] },

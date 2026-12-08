@@ -2,69 +2,250 @@
   "$schema": "../schema.json",
   "questions": [
     {
-      "question": "What is the smallest valid question?",
-      "choices": ["One with an id", "A stem, two choices and an answer"],
-      "answer": "B"
+      "question": "Which hand hygiene method should the nurse use after caring for a client with Clostridioides difficile infection?",
+      "subject": "Safety and Infection Control",
+      "topic": "Isolation Precautions",
+      "choices": [
+        "Wash hands with soap and water",
+        "Use an alcohol-based hand rub",
+        "Use a chlorhexidine hand wipe"
+      ],
+      "answer": "A",
+      "rationale": "*C. difficile* forms **spores** that alcohol doesn't kill. Washing with soap and water removes them by friction and rinsing, so it's needed after care even when gloves were worn."
     },
     {
-      "stem": "Which developing agent rapidly produces the gray tones of the radiographic image?",
-      "subject": "IMAGE PRODUCTION AND EVALUATION",
-      "topic": "PHOTOCHEMISTRY",
+      "id": "MOC-DELEG-0001",
+      "stem": "The RN is planning care for four clients on a medical-surgical unit. Which task is appropriate to delegate to the unlicensed assistive personnel (UAP)?",
+      "subject": "Management of Care",
+      "topic": "Delegation",
+      "difficulty": "MEDIUM",
+      "tags": [
+        "delegation",
+        "uap"
+      ],
+      "takeaway": "Delegate **routine, predictable tasks** for stable clients; keep anything that needs assessment, teaching or evaluation.",
+      "strategy": {
+        "kind": "DELEGATION",
+        "label": "Delegate stable, routine, predictable tasks"
+      },
+      "choices": [
+        {
+          "text": "Measure vital signs for a client with stable pneumonia",
+          "correct": true,
+          "rationale": "A standard, unchanging procedure on a **stable** client with a predictable result: within UAP training."
+        },
+        {
+          "text": "Teach a client with new diabetes to self-inject insulin",
+          "rationale": "Teaching needs nursing knowledge and judgment, so it stays with the RN."
+        },
+        {
+          "text": "Check a client who reports new chest pain since breakfast",
+          "rationale": "A new symptom needs **assessment**, and the client may be unstable. The RN goes."
+        },
+        {
+          "text": "Find out whether an as-needed opioid relieved a client's pain",
+          "rationale": "Judging a client's response to a medication is **evaluation**, which can't be delegated."
+        }
+      ],
+      "rationale": "The RN can delegate **tasks**, but not the nursing process. Assessment, planning, teaching and evaluation need clinical judgment, so they stay with the RN. A task can be delegated when the client is stable, the outcome is predictable, and the procedure is the same every time.",
+      "pearl": "The RN keeps the EAT: Evaluate, Assess, Teach.",
+      "references": [
+        {
+          "author": "National Council of State Boards of Nursing; American Nurses Association",
+          "year": 2019,
+          "title": "National Guidelines for Nursing Delegation",
+          "note": "Five rights of delegation; responsibilities of the delegating RN"
+        }
+      ]
+    },
+    {
+      "id": "PPT-DIUR-0001",
+      "stem": "A client with heart failure has received furosemide 40 mg IV twice daily for 2 days. Which findings require follow-up? Select all that apply.",
+      "subject": "Pharmacological and Parenteral Therapies",
+      "topic": "Diuretics",
+      "difficulty": "HARD",
+      "tags": [
+        "loop diuretics",
+        "potassium"
+      ],
+      "takeaway": "With a loop diuretic, expect more urine and weight loss; **follow up** on low potassium and signs of fluid depletion.",
+      "strategy": {
+        "kind": "CJMM_STEP",
+        "label": "Recognize cues: separate side effects from intended effects"
+      },
+      "choices": [
+        {
+          "text": "Serum potassium 3.1 mEq/L (reference 3.5–5.0 mEq/L)",
+          "correct": true,
+          "rationale": "Below the reference range. Hypokalemia can cause dangerous **dysrhythmias**, especially in a client also taking digoxin."
+        },
+        {
+          "text": "Dizziness when standing up",
+          "correct": true,
+          "rationale": "Suggests **orthostatic hypotension** from fluid loss, and raises the risk of falls."
+        },
+        {
+          "text": "Urine output 80 mL/hr",
+          "rationale": "Well above the 30 mL/hr minimum: the diuretic is doing its job."
+        },
+        {
+          "text": "Weight down 1 kg (2.2 lb) since yesterday",
+          "rationale": "The intended effect: 1 kg is about 1 L of fluid removed."
+        },
+        {
+          "text": "Leg cramps and muscle weakness",
+          "correct": true,
+          "rationale": "Classic signs of **hypokalemia**."
+        }
+      ],
+      "rationale": "Furosemide is a **loop diuretic**: it removes sodium and water, and potassium is lost with them. Sort each finding into the effect you want and the effect you need to act on:\n\n| Intended effect | Follow up |\n|---|---|\n| More urine output | Low potassium |\n| Daily weight loss | Muscle cramps or weakness |\n| Less edema, clearer lungs | Dizziness on standing |",
+      "pearl": "Furosemide flushes out fluid, and potassium goes with it.",
+      "references": [
+        {
+          "author": "U.S. National Library of Medicine",
+          "title": "DailyMed: Furosemide injection, prescribing information",
+          "url": "https://dailymed.nlm.nih.gov/",
+          "note": "Warnings: fluid and electrolyte depletion, hypokalemia, orthostatic hypotension"
+        }
+      ]
+    },
+    {
+      "id": "PPT-DOSE-0001",
+      "stem": "The health care provider prescribes heparin 5,000 units subcutaneously every 12 hours. The vial is labeled heparin 10,000 units/mL. How many mL should the nurse give?",
+      "subject": "Pharmacological and Parenteral Therapies",
+      "topic": "Dosage Calculation",
       "difficulty": "EASY",
-      "choices": [
-        { "text": "Phenidone", "correct": true, "rationale": "Fast-acting reducer: it builds the **gray tones** (lighter densities)." },
-        { "text": "Hydroquinone", "rationale": "A developing agent too, but *slow*: it builds the **black** tones." },
-        { "text": "Glutaraldehyde", "rationale": "A hardener, not a reducing agent." },
-        { "text": "Potassium alum", "rationale": "The hardener in the **fixer**." }
-      ],
-      "rationale": "The developer has two reducing agents:\n\n| Agent | Speed | Builds |\n|---|:-:|---|\n| Phenidone | Fast | Gray tones |\n| Hydroquinone | Slow | Black tones |\n\nMemory aid: ==P==henidone = ==P==ale (gray)."
-    },
-    {
-      "stem": "Which are part of the developer solution? Select all that apply.",
-      "choices": ["Phenidone", "Hydroquinone", "Ammonium thiosulfate", "Sodium sulfite"],
-      "answer": "A, B, D",
-      "rationale": "Developer contents:\n- **Reducing agents:** phenidone, hydroquinone\n- **Preservative:** sodium sulfite\n\nAmmonium thiosulfate is the *clearing agent* in the **fixer**."
-    },
-    {
-      "stem": "Using the inverse square law, what is the new intensity when the distance doubles from $I_1 = 40$ mR?",
-      "choices": ["$10$ mR", "$20$ mR", "$80$ mR", "$160$ mR"],
-      "answer": "$10$ mR",
-      "rationale": "Intensity falls with the square of the distance:\n$$\\frac{I_1}{I_2} = \\left(\\frac{d_2}{d_1}\\right)^2$$\nDoubling the distance gives $2^2 = 4$, so $40 / 4 = 10$ mR."
-    },
-    {
-      "stem": "Which statements about the fixer are true?",
-      "choices": [
-        "It removes unexposed silver halide",
-        "It hardens the emulsion",
-        "Both A and B",
-        "Neither A nor B"
-      ],
-      "answer": "C",
-      "rationale": "\"Both A and B\" refers to choices by position, so the order is kept automatically even with shuffling on."
-    },
-    {
-      "stem": "In the diagram, which part is labelled 3?",
-      "imageUrl": "images/x-ray-tube.svg",
-      "imageAlt": "Simplified x-ray tube with three numbered parts",
-      "choices": ["Cathode", "Electron stream", "Anode (target)", "Glass envelope"],
-      "answer": "C",
-      "rationale": "Electrons leave the **cathode** (1), cross the tube (2) and strike the **anode** target (3), where x-rays are produced.\n\nThe image file sits next to this JSON in `images/`. Load the whole `sample` folder (or the JSON and the image together) so the app can find it."
-    },
-    {
-      "stem": "Which choice shows a circle? (choice images, embedded as data: URIs so no file is needed)",
-      "choices": [
-        { "text": "", "imageUrl": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Crect x='8' y='8' width='44' height='44' fill='%232563eb'/%3E%3C/svg%3E", "imageAlt": "Blue square" },
-        { "text": "", "imageUrl": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Ccircle cx='30' cy='30' r='22' fill='%23dc2626'/%3E%3C/svg%3E", "imageAlt": "Red circle", "correct": true },
-        { "text": "Neither", "rationale": "One of the pictures *is* a circle." }
-      ],
-      "rationale": "A rationale can show an image too:\n\n![The x-ray tube diagram](images/x-ray-tube.svg)"
-    },
-    {
-      "stem": "Put a lockOrder on any question whose choices must stay in the written order.",
       "lockOrder": true,
-      "choices": ["First", "Second", "Third"],
-      "answer": "First",
-      "explanation": "<b>HTML works too</b>: <u>underline</u>, H<sub>2</sub>O, x<sup>2</sup>.<br>Scripts, images and styles are removed."
+      "takeaway": "Set up **desired over have** with the units written in, then check the answer against the label.",
+      "strategy": {
+        "kind": "CALCULATION",
+        "label": "Set up desired over have before solving"
+      },
+      "choices": [
+        {
+          "text": "0.25 mL",
+          "rationale": "Half the prescribed dose: 2,500 units."
+        },
+        {
+          "text": "0.5 mL",
+          "correct": true,
+          "rationale": "Exactly the prescribed 5,000 units."
+        },
+        {
+          "text": "1 mL",
+          "rationale": "The whole millilitre holds 10,000 units, double the dose."
+        },
+        {
+          "text": "2 mL",
+          "rationale": "The ratio turned upside down (10,000 ÷ 5,000): 20,000 units, four times the dose."
+        }
+      ],
+      "rationale": "Use **desired over have, times the volume**:\n$$\\frac{D}{H} \\times V = \\frac{5{,}000\\ \\text{units}}{10{,}000\\ \\text{units}} \\times 1\\ \\text{mL} = 0.5\\ \\text{mL}$$\nThen check that it makes sense: the dose is half of what 1 mL holds, so the volume is half a millilitre. Note the leading zero in 0.5 mL.",
+      "pearl": "D over H, times V, then ask: does it make sense?"
+    },
+    {
+      "id": "RRP-ECG-0001",
+      "stem": "In the image of a single ECG complex, what does the waveform labeled 3 represent?",
+      "imageUrl": "images/ecg-complex.svg",
+      "imageAlt": "One ECG complex on grid paper, with the P wave labeled 1, the QRS complex labeled 2 and the T wave labeled 3",
+      "subject": "Reduction of Risk Potential",
+      "topic": "Cardiac Monitoring",
+      "difficulty": "EASY",
+      "takeaway": "Read the complex in order: **P** is the atria firing, **QRS** the ventricles firing, **T** the ventricles recovering.",
+      "strategy": {
+        "kind": "IDENTIFICATION",
+        "label": "Name each wave from left to right"
+      },
+      "choices": [
+        {
+          "text": "Atrial depolarization",
+          "rationale": "That's the **P wave**, labeled 1."
+        },
+        {
+          "text": "Ventricular depolarization",
+          "rationale": "That's the **QRS complex**, labeled 2."
+        },
+        {
+          "text": "Ventricular repolarization",
+          "correct": true,
+          "rationale": "The **T wave**: the ventricles recover before the next beat."
+        },
+        {
+          "text": "Atrial repolarization",
+          "rationale": "It happens during the QRS complex, so it has no visible wave of its own."
+        }
+      ],
+      "rationale": "Each wave is an electrical event. **Depolarization** spreads through the muscle just before it contracts; **repolarization** resets the cells for the next beat. The image file sits next to this JSON in `images/`: load the whole `sample` folder, or the JSON and the image together, so the app can find it.",
+      "pearl": "Depolarize to squeeze, repolarize to rest."
+    },
+    {
+      "id": "PPT-INJ-0001",
+      "stem": "Which image shows the correct needle angle for an intramuscular injection into the deltoid?",
+      "subject": "Pharmacological and Parenteral Therapies",
+      "topic": "Medication Administration",
+      "difficulty": "EASY",
+      "lockOrder": true,
+      "takeaway": "Match the needle angle to the target layer: **90°** for muscle, 45–90° for subcutaneous, 10–15° for intradermal.",
+      "strategy": {
+        "kind": "RECALL",
+        "label": "Match the angle to the tissue layer"
+      },
+      "choices": [
+        {
+          "text": "",
+          "imageUrl": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 110'%3E%3Crect y='30' width='140' height='14' fill='%23f3d2b8'/%3E%3Crect y='44' width='140' height='24' fill='%23fbe7a1'/%3E%3Crect y='68' width='140' height='42' fill='%23e8a3a3'/%3E%3Cline x1='27.2' y1='21.2' x2='119.9' y2='46.0' stroke='%23374151' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='13.6' y1='17.6' x2='27.2' y2='21.2' stroke='%232563eb' stroke-width='7' stroke-linecap='round'/%3E%3Ctext x='132' y='22' font-family='sans-serif' font-size='14' font-weight='700' text-anchor='end' fill='%23111'%3E15%C2%B0%3C/text%3E%3C/svg%3E",
+          "imageAlt": "Needle entering the skin at 15 degrees, staying in the top layer",
+          "rationale": "The angle for an **intradermal** injection, such as a tuberculin skin test."
+        },
+        {
+          "text": "",
+          "imageUrl": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 110'%3E%3Crect y='30' width='140' height='14' fill='%23f3d2b8'/%3E%3Crect y='44' width='140' height='24' fill='%23fbe7a1'/%3E%3Crect y='68' width='140' height='42' fill='%23e8a3a3'/%3E%3Cline x1='36.0' y1='6.0' x2='103.8' y2='73.8' stroke='%23374151' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='26.1' y1='-3.9' x2='36.0' y2='6.0' stroke='%232563eb' stroke-width='7' stroke-linecap='round'/%3E%3Ctext x='132' y='22' font-family='sans-serif' font-size='14' font-weight='700' text-anchor='end' fill='%23111'%3E45%C2%B0%3C/text%3E%3C/svg%3E",
+          "imageAlt": "Needle entering the skin at 45 degrees, ending in the fat layer",
+          "rationale": "Used for some **subcutaneous** injections, especially in thin clients; too shallow to reach muscle."
+        },
+        {
+          "text": "",
+          "imageUrl": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 110'%3E%3Crect y='30' width='140' height='14' fill='%23f3d2b8'/%3E%3Crect y='44' width='140' height='24' fill='%23fbe7a1'/%3E%3Crect y='68' width='140' height='42' fill='%23e8a3a3'/%3E%3Cline x1='60.0' y1='-4.0' x2='60.0' y2='92.0' stroke='%23374151' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='60.0' y1='-18.0' x2='60.0' y2='-4.0' stroke='%232563eb' stroke-width='7' stroke-linecap='round'/%3E%3Ctext x='132' y='22' font-family='sans-serif' font-size='14' font-weight='700' text-anchor='end' fill='%23111'%3E90%C2%B0%3C/text%3E%3C/svg%3E",
+          "imageAlt": "Needle entering the skin at 90 degrees, reaching the muscle layer",
+          "correct": true,
+          "rationale": "Straight in at **90°**, the needle passes the skin and fat and reaches the muscle."
+        }
+      ],
+      "rationale": "The deeper the target tissue, the steeper the angle. Muscle lies under the skin and the subcutaneous fat, so the needle goes in straight to reach it.",
+      "pearl": "Deeper target, steeper needle.",
+      "references": [
+        {
+          "author": "Potter, P. A.; Perry, A. G.; Stockert, P. A.; Hall, A. M.",
+          "year": 2023,
+          "title": "Fundamentals of Nursing",
+          "edition": 11,
+          "publisher": "Elsevier",
+          "chapter": "Medication Administration",
+          "note": "Injection angles by route"
+        }
+      ]
+    },
+    {
+      "id": "PSY-COMM-0001",
+      "stem": "A client who was just told they have pancreatic cancer says, \"Why is this happening to me?\" Which response by the nurse is most therapeutic?",
+      "subject": "Psychosocial Integrity",
+      "topic": "Therapeutic Communication",
+      "difficulty": "MEDIUM",
+      "tags": [
+        "therapeutic communication",
+        "grief"
+      ],
+      "choices": [
+        "This is a lot to take in. What are you feeling right now?",
+        "Everything will be okay. You have a great medical team.",
+        "Why do you think this is happening to you?",
+        "You should ask your health care provider about your prognosis."
+      ],
+      "answer": "This is a lot to take in. What are you feeling right now?",
+      "takeaway": "When a client voices distress, **acknowledge the feeling** and invite them to say more.",
+      "strategy": "Acknowledge the feeling, then ask open-ended",
+      "explanation": "<b>Acknowledge, then explore.</b> \"Why me?\" expresses grief; it isn't a request for facts. Naming the feeling and asking an open-ended question invites the client to keep talking.<br><br>The other replies close the conversation: <i>false reassurance</i> dismisses the feeling, a <i>\"why\" question</i> asks the client to justify themselves, and <i>referring elsewhere</i> passes the moment to someone who isn't there.",
+      "pearl": "Reflect, don't reassure."
     }
   ]
 }

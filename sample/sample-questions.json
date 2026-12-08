@@ -1,297 +1,228 @@
 [
   {
-    "id": "01M636NB7B98TX83TEP8E2JZHA",
+    "id": "01KC2J74YQ8JF52WP4E0302116",
     "tags": [
-      "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES"
+      "PRIORITIZATION"
     ],
-    "stem": "Which developing agent rapidly produces the gray tones (lighter densities) of the radiographic image?",
-    "itemType": "MCQ",
-    "isSata": false,
-    "ngnLayout": null,
-    "difficulty": "EASY",
-    "subjectName": "IMAGE PRODUCTION AND EVALUATION",
-    "topicName": "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES",
-    "choices": [
-      {
-        "id": "01M636NB7CXAP83QSPQXQ23JS6",
-        "label": "A",
-        "text": "Phenidone",
-        "imageUrl": null,
-        "imageAlt": null
-      },
-      {
-        "id": "01M636NB7CXAP83QSPQXQ23JS5",
-        "label": "B",
-        "text": "Hydroquinone",
-        "imageUrl": null,
-        "imageAlt": null
-      },
-      {
-        "id": "01M636NB7CXAP83QSPQXQ23JS3",
-        "label": "C",
-        "text": "Glutaraldehyde",
-        "imageUrl": null,
-        "imageAlt": null
-      },
-      {
-        "id": "01M636NB7CXAP83QSPQXQ23JS4",
-        "label": "D",
-        "text": "Potassium alum",
-        "imageUrl": null,
-        "imageAlt": null
-      }
-    ],
-    "correctChoiceId": "01M636NB7CXAP83QSPQXQ23JS6",
-    "correctChoiceIds": [
-      "01M636NB7CXAP83QSPQXQ23JS6"
-    ],
-    "correctAnswerText": "A. Phenidone",
-    "rationale": "Phenidone is the fast-acting reducing agent that builds the gray tones; hydroquinone acts more slowly and builds the darkest densities.",
-    "imageUrl": null,
-    "imageAlt": null,
-    "firstSeenAt": "2026-12-02T13:54:07.676Z",
-    "lastSeenAt": "2026-12-02T13:54:07.676Z",
-    "timesSeen": 1
-  },
-  {
-    "id": "SAMPLE-MATH-ISL",
-    "tags": [
-      "RADIATION PHYSICS"
-    ],
-    "stem": "Using the inverse square law, $\\frac{I_1}{I_2} = \\left(\\frac{d_2}{d_1}\\right)^2$, what is the new intensity if the distance doubles from an original intensity of $I_1 = 40$ mR? (Film costs $5 and $10 here, which stay as dollar signs.)",
+    "stem": "The nurse receives report on four clients. Which client should the nurse see first?",
     "itemType": "MCQ",
     "isSata": false,
     "ngnLayout": null,
     "difficulty": "MEDIUM",
-    "subjectName": "RADIATION PHYSICS",
-    "topicName": "INVERSE SQUARE LAW",
+    "subjectName": "Management of Care",
+    "topicName": "Prioritization",
     "choices": [
       {
-        "id": "m1",
+        "id": "01KJSDE5369SBKZWX0DDP96G67",
         "label": "A",
-        "text": "$10$ mR",
+        "text": "A client with COPD whose oxygen saturation is 89% on 2 L/min",
+        "rationale": "Within the usual 88–92% target for many clients with COPD. Reassess after the airway emergency.",
         "imageUrl": null,
         "imageAlt": null
       },
       {
-        "id": "m2",
+        "id": "01KMDPJ8R2JXA6NDXE77H9Y3KX",
         "label": "B",
-        "text": "$20$ mR",
+        "text": "A client with type 2 diabetes whose glucose is 190 mg/dL before lunch",
+        "rationale": "Above target but not an immediate threat. Check the insulin plan next.",
         "imageUrl": null,
         "imageAlt": null
       },
       {
-        "id": "m3",
+        "id": "01KREM3X7KZ3RZSBM0VDKARBFZ",
         "label": "C",
-        "text": "\\(80\\) mR",
+        "text": "A client 6 hours after a thyroidectomy who has new inspiratory stridor",
+        "rationale": "Stridor signals **airway obstruction** (swelling, bleeding into the neck, or laryngospasm). Airway comes first.",
         "imageUrl": null,
         "imageAlt": null
       },
       {
-        "id": "m4",
+        "id": "01K2NFZ6JG7AXFQ5JSCRC0NKF0",
         "label": "D",
-        "text": "$$I_2 = 160\\ \\text{mR}$$",
+        "text": "A client 1 day after surgery who rates incisional pain 6 on a 0–10 scale",
+        "rationale": "Needs pain relief soon, but pain doesn't threaten airway, breathing or circulation.",
         "imageUrl": null,
         "imageAlt": null
       }
     ],
-    "correctChoiceId": "m1",
+    "correctChoiceId": "01KREM3X7KZ3RZSBM0VDKARBFZ",
     "correctChoiceIds": [
-      "m1"
+      "01KREM3X7KZ3RZSBM0VDKARBFZ"
     ],
-    "correctAnswerText": "10 mR",
-    "rationale": "Doubling the distance gives a quarter of the intensity:\n\\[ I_2 = I_1 \\left(\\frac{d_1}{d_2}\\right)^2 = 40 \\times \\left(\\tfrac{1}{2}\\right)^2 = 10\\ \\text{mR} \\]\nA literal \\$ sign stays as is.",
+    "correctAnswerText": "C. A client 6 hours after a thyroidectomy who has new inspiratory stridor",
+    "rationale": "Use the **ABCs** to rank clients: an airway problem threatens life within minutes, so it outranks breathing, circulation and comfort. Also ask what is *expected* for each client. A saturation near 90% in COPD and moderate pain after surgery are expected; stridor after neck surgery never is.",
+    "takeaway": "Rank clients by **threat to life**: a new airway problem comes before expected findings and comfort needs.",
+    "pearl": "After neck surgery, noisy breathing is never normal.",
+    "strategy": {
+      "kind": "PRIORITIZATION",
+      "label": "Apply ABCs, then expected versus unexpected"
+    },
+    "references": [
+      "Global Initiative for Chronic Obstructive Lung Disease (GOLD). Global Strategy for the Prevention, Diagnosis and Management of COPD."
+    ],
     "imageUrl": null,
+    "imageAlt": null,
+    "firstSeenAt": "2026-12-08T09:15:00.000Z",
+    "lastSeenAt": "2026-12-08T09:15:00.000Z",
+    "timesSeen": 1
+  },
+  {
+    "id": "01KT7A8JJFBBKH0S18129PRCJK",
+    "tags": [
+      "INFORMED CONSENT"
+    ],
+    "stem": "A client scheduled for surgery asks the nurse about the risks of the procedure just before signing the consent form. Which action should the nurse take?",
+    "itemType": "MCQ",
+    "isSata": false,
+    "ngnLayout": null,
+    "difficulty": "MEDIUM",
+    "subjectName": "Management of Care",
+    "topicName": "Informed Consent",
+    "choices": [
+      {
+        "id": "01K19XV3EQAC7FV5278W678584",
+        "label": "A",
+        "text": "Explain the common risks of the surgery to the client",
+        "rationale": "Explaining risks is part of informed consent, which is the surgeon's duty. The nurse can reinforce it, not replace it.",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01KKMVEXH5DDGAJ1B91KPKNT1M",
+        "label": "B",
+        "text": "Have the client sign, since questions can be answered later",
+        "rationale": "A signature without understanding isn't valid informed consent.",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01KPRKGTBAQFDGD5WJHSSCXQB4",
+        "label": "C",
+        "text": "Ask a family member to help the client decide whether to sign",
+        "rationale": "The decision belongs to the competent client, and a family member can't supply the missing information.",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01KR7BD51DWDSK83FJMWXXSE1K",
+        "label": "D",
+        "text": "Tell the surgeon the client needs more information",
+        "rationale": "Consent isn't informed until the person doing the procedure has explained the risks and answered the questions.",
+        "imageUrl": null,
+        "imageAlt": null
+      }
+    ],
+    "correctChoiceId": "01KR7BD51DWDSK83FJMWXXSE1K",
+    "correctChoiceIds": [
+      "01KR7BD51DWDSK83FJMWXXSE1K"
+    ],
+    "correctAnswerText": "D. Tell the surgeon the client needs more information",
+    "rationale": "Getting **informed consent** is the responsibility of the provider doing the procedure: they explain the procedure, its risks and benefits, and the alternatives. The nurse confirms that the client understands and **witnesses** the signature. When the client shows they don't understand, the nurse stops and contacts the provider. Here, notifying the provider is the right answer, because the problem can't be solved within nursing scope.",
+    "takeaway": "If a client doesn't understand a procedure before signing, **stop and contact the provider**.",
+    "pearl": "The surgeon informs; the nurse witnesses.",
+    "strategy": {
+      "kind": "SCOPE",
+      "label": "Check whose legal duty the task is"
+    },
+    "references": [
+      {
+        "author": "Potter, P. A.; Perry, A. G.; Stockert, P. A.; Hall, A. M.",
+        "year": 2023,
+        "title": "Fundamentals of Nursing",
+        "edition": 11,
+        "publisher": "Elsevier",
+        "chapter": "Legal Implications in Nursing Practice",
+        "note": "Informed consent: roles of the provider and the nurse"
+      }
+    ],
+    "imageUrl": null,
+    "imageAlt": null,
+    "firstSeenAt": "2026-12-08T09:17:00.000Z",
+    "lastSeenAt": "2026-12-08T09:17:00.000Z",
+    "timesSeen": 1
+  },
+  {
+    "id": "01KNXVD76CVRRRTBR2M6DD2TE7",
+    "tags": [
+      "ANTICOAGULANTS"
+    ],
+    "stem": "The nurse is teaching a client who will take warfarin at home. Which statement by the client indicates a need for further teaching?",
+    "itemType": "MCQ",
+    "isSata": false,
+    "ngnLayout": null,
+    "difficulty": "MEDIUM",
+    "subjectName": "Pharmacological and Parenteral Therapies",
+    "topicName": "Anticoagulants",
+    "choices": [
+      {
+        "id": "01KJTF50BHAHM5FFAD902RMY8A",
+        "label": "A",
+        "text": "\"I'll use a soft toothbrush and an electric razor.\"",
+        "rationale": "A sound plan: it lowers the risk of bleeding from the gums and skin.",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01K69JD2TN8HJWD552JCDZRAEX",
+        "label": "B",
+        "text": "\"I'll start eating a large spinach salad every day.\"",
+        "rationale": "A sudden rise in vitamin K intake **reduces** the effect of warfarin. Leafy greens are fine, but the amount should stay consistent.",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01KH3RQZ734H1S8N2449T2H6SN",
+        "label": "C",
+        "text": "\"I'll tell my dentist that I take warfarin.\"",
+        "rationale": "A sound plan: dental work may need planning because of the bleeding risk.",
+        "imageUrl": null,
+        "imageAlt": null
+      },
+      {
+        "id": "01KDYE59K7ZF9X9P4KJ8KE7RCV",
+        "label": "D",
+        "text": "\"I'll keep all of my INR blood test appointments.\"",
+        "rationale": "A sound plan: the INR guides each dose adjustment.",
+        "imageUrl": null,
+        "imageAlt": null
+      }
+    ],
+    "correctChoiceId": "01K69JD2TN8HJWD552JCDZRAEX",
+    "correctChoiceIds": [
+      "01K69JD2TN8HJWD552JCDZRAEX"
+    ],
+    "correctAnswerText": "B. \"I'll start eating a large spinach salad every day.\"",
+    "rationale": "Warfarin blocks the **vitamin K**–dependent clotting factors. The goal isn't to avoid vitamin K but to keep the intake **steady**, so the dose matched to the INR stays right. A sudden large increase makes the drug less effective; a sudden drop raises the bleeding risk.",
+    "takeaway": "With warfarin, teach a **consistent** vitamin K intake, not avoidance.",
+    "pearl": "Warfarin wants steady greens, not no greens.",
+    "strategy": {
+      "kind": "CJMM_STEP",
+      "label": "Evaluate outcomes: find the statement that's unsafe"
+    },
+    "references": [
+      {
+        "author": "U.S. National Library of Medicine",
+        "title": "DailyMed: Warfarin sodium tablets, prescribing information",
+        "url": "https://dailymed.nlm.nih.gov/",
+        "note": "Dietary vitamin K: keep intake consistent"
+      }
+    ],
+    "imageUrl": null,
+    "imageAlt": null,
     "firstSeenAt": null,
     "lastSeenAt": null,
     "timesSeen": 0
   },
   {
-    "id": "SAMPLE-0002",
-    "tags": [
-      "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES"
-    ],
-    "stem": "Which agent in the fixer hardens the gelatin emulsion?",
-    "itemType": "MCQ",
-    "isSata": false,
-    "ngnLayout": null,
-    "difficulty": "EASY",
-    "subjectName": "IMAGE PRODUCTION AND EVALUATION",
-    "topicName": "PHOTOCHEMISTRY & FILM PROCESSING PROCEDURES",
-    "choices": [
-      {
-        "id": "S2A",
-        "label": "A",
-        "text": "Ammonium thiosulfate"
-      },
-      {
-        "id": "S2B",
-        "label": "B",
-        "text": "Potassium alum"
-      },
-      {
-        "id": "S2C",
-        "label": "C",
-        "text": "Acetic acid"
-      },
-      {
-        "id": "S2D",
-        "label": "D",
-        "text": "Sodium sulfite"
-      }
-    ],
-    "correctChoiceId": "S2B",
-    "correctChoiceIds": [
-      "S2B"
-    ],
-    "rationale": "Potassium alum is the fixer's hardener. Ammonium thiosulfate is the clearing agent, acetic acid the activator (neutralizer) and sodium sulfite the preservative.",
-    "lastSeenAt": "2026-12-02T14:00:00.000Z",
-    "timesSeen": 1
-  },
-  {
-    "id": "SAMPLE-0003",
-    "stem": "Increasing the source-to-image distance (SID) while keeping technique the same will:",
-    "itemType": "MCQ",
-    "isSata": false,
-    "ngnLayout": null,
-    "difficulty": "MEDIUM",
-    "subjectName": "IMAGE PRODUCTION AND EVALUATION",
-    "topicName": "RADIOGRAPHIC TECHNIQUE",
-    "choices": [
-      {
-        "id": "S3A",
-        "text": "Increase receptor exposure"
-      },
-      {
-        "id": "S3B",
-        "text": "Decrease receptor exposure"
-      },
-      {
-        "id": "S3C",
-        "text": "Increase magnification"
-      },
-      {
-        "id": "S3D",
-        "text": "Increase focal spot blur"
-      }
-    ],
-    "correctChoiceIds": [
-      "S3B"
-    ],
-    "rationale": "By the inverse square law, intensity falls with the square of distance, so receptor exposure decreases. A longer SID also reduces magnification and focal spot blur.",
-    "lastSeenAt": "2026-12-02T14:01:00.000Z"
-  },
-  {
-    "id": "SAMPLE-0004",
-    "stem": "Which of the following are interactions of x-rays with matter in the diagnostic range? Select all that apply.",
-    "itemType": "MCQ",
-    "isSata": true,
-    "ngnLayout": null,
-    "difficulty": "MEDIUM",
-    "subjectName": "RADIATION PHYSICS",
-    "topicName": "X-RAY INTERACTIONS",
-    "choices": [
-      {
-        "id": "S4A",
-        "text": "Photoelectric absorption"
-      },
-      {
-        "id": "S4B",
-        "text": "Compton scattering"
-      },
-      {
-        "id": "S4C",
-        "text": "Pair production"
-      },
-      {
-        "id": "S4D",
-        "text": "Coherent (classical) scattering"
-      }
-    ],
-    "correctChoiceIds": [
-      "S4A",
-      "S4B",
-      "S4D"
-    ],
-    "rationale": "Photoelectric, Compton and coherent interactions all occur in the diagnostic range. Pair production needs at least 1.02 MeV, far above diagnostic energies.",
-    "lastSeenAt": "2026-12-02T14:02:00.000Z"
-  },
-  {
-    "id": "SAMPLE-0005",
-    "stem": "The unit of absorbed dose in the SI system is the:",
-    "itemType": "MCQ",
-    "isSata": false,
-    "ngnLayout": null,
-    "difficulty": "EASY",
-    "subjectName": "RADIATION PHYSICS",
-    "topicName": "RADIATION UNITS",
-    "choices": [
-      {
-        "id": "S5A",
-        "text": "Gray (Gy)"
-      },
-      {
-        "id": "S5B",
-        "text": "Sievert (Sv)"
-      },
-      {
-        "id": "S5C",
-        "text": "Becquerel (Bq)"
-      },
-      {
-        "id": "S5D",
-        "text": "Coulomb per kilogram (C/kg)"
-      }
-    ],
-    "correctChoiceIds": [
-      "S5A"
-    ],
-    "rationale": "The gray (1 J/kg) measures absorbed dose. The sievert is for equivalent/effective dose, the becquerel for activity and C/kg for exposure in air.",
-    "lastSeenAt": "2026-12-02T14:03:00.000Z"
-  },
-  {
-    "id": "SAMPLE-0006",
-    "stem": "Which interaction is primarily responsible for occupational exposure of the radiographer?",
-    "itemType": "MCQ",
-    "isSata": false,
-    "ngnLayout": null,
-    "difficulty": "HARD",
-    "subjectName": "RADIATION PHYSICS",
-    "topicName": "X-RAY INTERACTIONS",
-    "choices": [
-      {
-        "id": "S6A",
-        "text": "Photoelectric absorption"
-      },
-      {
-        "id": "S6B",
-        "text": "Compton scattering"
-      },
-      {
-        "id": "S6C",
-        "text": "Coherent scattering"
-      },
-      {
-        "id": "S6D",
-        "text": "Photodisintegration"
-      }
-    ],
-    "correctChoiceIds": [
-      "S6B"
-    ],
-    "rationale": "Compton scatter leaves the patient in all directions and is the main source of occupational exposure. Photoelectric absorption deposits energy in the patient and produces no significant scatter.",
-    "lastSeenAt": "2026-12-02T14:04:00.000Z"
-  },
-  {
-    "id": "SAMPLE-NGN-SKIPPED",
-    "stem": "Drag each step into the correct order.",
+    "id": "01K5GGY0FXMD3QK6DQKS71MRR7",
+    "stem": "Drag the steps for putting on personal protective equipment into the correct order.",
     "itemType": "ORDERING",
     "isSata": false,
     "ngnLayout": {
       "kind": "ordering"
     },
-    "subjectName": "RADIATION PHYSICS",
-    "topicName": "X-RAY INTERACTIONS",
+    "subjectName": "Safety and Infection Control",
+    "topicName": "Isolation Precautions",
     "choices": [],
     "correctChoiceIds": []
   }
