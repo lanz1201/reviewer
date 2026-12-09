@@ -9,6 +9,7 @@ An installable web app for practicing multiple-choice exam questions offline. Lo
 - **Progress tracking:** accuracy, streaks, weakest questions, and a mastery level for every question.
 - **Rich content:** Markdown rationales, LaTeX math, images, select-all-that-apply items and source citations.
 - **Linked banks:** load questions from a URL, share them, and pull in updates without losing progress.
+- **Themes:** Classic plus 12 color themes, light and dark, including a high-contrast one.
 - **Private by design:** questions and progress stay on your device.
 
 ## Contents
@@ -17,6 +18,7 @@ An installable web app for practicing multiple-choice exam questions offline. Lo
 - [Question files](#question-files)
 - [Formatting](#formatting)
 - [Progress and mastery](#progress-and-mastery)
+- [Themes](#themes)
 - [Your data](#your-data)
 - [Deployment](#deployment)
 - [Troubleshooting](#troubleshooting)
@@ -126,6 +128,34 @@ Each question's mastery level is based on its last 8 answers, with recent answer
 | Mastered | 85% or more | At least 3 answers, latest one right |
 
 To study only what you haven't mastered, choose **Setup → Questions → Not mastered**.
+
+## Themes
+
+Choose a theme in **Settings → Colour theme**. Classic, the default, can be dark, light or match your system. Every other theme is either light or dark.
+
+| Theme | Type | Look |
+|---|---|---|
+| Classic | Light or dark | Neutral with orange buttons |
+| Blueberry Cream | Light | Periwinkle and raspberry |
+| Mango & Teal | Light | Mango yellow and deep teal |
+| Dragonfruit | Light | Hot magenta and leaf green |
+| Lavender Haze | Light | Soft lavender and purple |
+| Washi Paper | Light | Warm paper and red ink, for long reading |
+| Glacier | Light | Pale ice and clear blue |
+| Tomato Basil | Light | Deep basil green and tomato red |
+| Midnight Bloom | Dark | Violet night and orchid pink |
+| Espresso Crema | Dark | Coffee brown and caramel |
+| Deep Sea | Dark | Teal-black and aqua |
+| Eclipse (OLED) | Dark | True black and sky blue, to save battery on OLED screens |
+| Clarity | Light | High contrast, with blue for right and rust for wrong instead of green and red |
+
+### Adding or editing a theme
+
+A theme is defined in three places, which must use the same id:
+
+1. **`styles.css`:** its colors, under `:root[data-palette="id"]`. A second rule sets the colors used inside cards.
+2. **`app.js`:** its entry in `PALETTES`, which supplies the name, the Settings swatch and whether it is dark.
+3. **`index.html`:** its entry in the `pal` list (`0` light, `1` dark), which applies the theme before the app loads.
 
 ## Your data
 
