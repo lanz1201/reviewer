@@ -360,6 +360,12 @@ button:disabled { cursor: default; }
   transition: border-color .15s var(--ease), background .15s var(--ease), opacity .15s var(--ease);
 }
 .choice:hover:not(:disabled) { border-color: var(--border2); }
+/* Fill on hover like the outline buttons. Mouse only: on touch screens hover would stick after a tap. */
+@media (hover: hover) {
+  .choice:hover:not(:disabled, [data-state="selected"]), .tile:hover:not([aria-pressed="true"]) { background: var(--muted); }
+  .choice:hover:not(:disabled, [data-state="selected"]) .letter { background: var(--card); }
+  .tile:hover:not([aria-pressed="true"]) .tile-hint { color: var(--muted-strong); }
+}
 .choice:disabled { cursor: default; }
 .choice-text { flex: 1; padding-top: 3px; white-space: pre-wrap; }
 .letter {
