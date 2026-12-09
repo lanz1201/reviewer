@@ -2490,7 +2490,7 @@
         h('p', { class: 'fc-stem' }, rich(q.stem)),
         imagesBlock(q.images, { cls: 'small-img' }),
         h('hr', { class: 'divider' }),
-        h('p', { class: 'eyebrow role-ink' }, answers.length > 1 ? 'Answers' : 'Answer'),
+        h('p', { class: 'eyebrow role-ink', style: roleStyle(mode.role) }, answers.length > 1 ? 'Answers' : 'Answer'),
         h('div', { class: 'stack', style: 'gap:8px' }, answers.map(function (a) {
           return h('div', { class: 'fc-answer' }, icon('check'), h('div', { class: 'grow' }, h('span', null, rich(a.text)),
             a.image ? imgEl(a.image, { cls: 'choice-img', zoom: true }) : null,
