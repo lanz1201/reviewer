@@ -42,6 +42,37 @@ A question file is JSON, saved as UTF-8 with a `.json` extension. These shapes a
 
 Put the questions for one subject or topic in one file. Name files in lowercase with hyphens, for example `management-of-care-delegation-01.json`.
 
+### 1.1 Set files: several question files behind one link
+A bank split into several files can be published as a **set**: a small JSON file that lists the question files. Learners load, share and update the whole bank from the set's one link (Library → **From a link or pasted text**). A set file holds no questions itself.
+
+```json
+{
+  "title": "NCLEX Management of Care",
+  "files": [
+    "management-of-care-delegation-01.json",
+    "management-of-care-delegation-02.json",
+    "prioritization/management-of-care-priority-01.json"
+  ],
+  "images": ["images/delegation-chart.png"]
+}
+```
+
+| Field | Required | What it does |
+|---|---|---|
+| `files` | Yes | The question files, in any shape from the table above. Each entry is a path relative to the set file, or a full `https://` link (GitHub page links are turned into raw-file links). An entry may also be `{ "url": "…" }`. At most 50. |
+| `images` | No | Images to save for offline use as soon as the set loads, even before a question shows them. Images the questions use are saved anyway, so list only extras. |
+| `title` | No | Shown in Library → Files and in the prompt a share link opens. |
+
+Rules:
+- **A set can't list another set.** The importer recognises a set as an object that has `files` but no `questions`, `items` or `data` list, so a question file with a top-level `files` array and no `questions` list would be read as a set. Keep the questions under `questions`.
+- **Image paths are relative to the question file that uses them**, not to the set file. `images/a.png` written in `prioritization/management-of-care-priority-01.json` loads `prioritization/images/a.png`.
+- **All or nothing:** if any listed file can't be loaded, nothing is imported. Check every path before publishing.
+- **Host it where apps can read it:** GitHub (a repository or a Gist), rentry.co, or your own site. Pastebin blocks apps from reading it. A set must be loaded from its link; one chosen from the device is rejected with a message.
+- Name the set file plainly, for example `set.json`, and keep it in the folder with the question files.
+- `schema.json` describes question files only, not set files.
+
+A published set stays updatable: learners tap **Check for updates** and get changed and added questions with their progress kept. That only works when ids stay stable (section 6).
+
 ---
 
 ## 2. Quality levels: from minimum to complete
@@ -418,6 +449,7 @@ These follow NCLEX conventions. For other clinical fields, keep the same rules a
 
 - In JSON, a backslash is written twice: `"\\frac{1}{2}"`, and a literal dollar sign is `"\\$"`.
 - **Images:** `"imageUrl": "images/file.png"` with `"imageAlt"` on a question or choice, or `![alt](images/file.png)` inside a formatted field. Load the image files together with the JSON. Keep image file names unique across all banks. **Always write alt text.**
+- **Hosted files:** when a question file is loaded from a link, its relative image paths load from next to that file (`images/file.png` beside `https://host/bank/q.json` is `https://host/bank/images/file.png`). Publish the `images` folder alongside the JSON, with the same paths. For sets, see 1.1.
 
 The full details are in [README.md](README.md#formatting-rationales).
 
@@ -427,6 +459,7 @@ The full details are in [README.md](README.md#formatting-rationales).
 
 - **No `id`:** the app makes one from the stem and choices. Re-importing the same file then updates its questions, but editing a stem or choice later creates a new question.
 - **With an `id`** (recommended from L2): edits keep the learner's progress. **An id must be unique across every file you'll ever load.** Reusing an id for a different question replaces the older question.
+- **Hosted files and sets** (loaded from a link): give every question an `id`. When learners check for updates, questions are matched by id. An unchanged id with edited content is an update, and the learner's progress is kept. A changed id counts as a new question, and the old one is listed as no longer in the file.
 - Format: `<SUBJECT>-<TOPIC>-<NNNN>` in capitals, for example `MOC-DELEG-0001` or `PPT-ANTICOAG-0001`. Nursing banks use the subject prefixes in 4.9. Never reuse or renumber an id once it's published.
 - Converting from a database: use the database's primary key as `id` (for example a ULID like `01M636NB7B98TX83TEP8E2JZHA`).
 - The import report (**Library → Last import**) lists questions that were added, updated or skipped, ids reused for a different question, and lookalikes (the same content under a different id).
@@ -637,6 +670,13 @@ Do this per question, keeping the stem, choices and answer **unchanged**:
 **File**
 - [ ] Valid JSON (no trailing commas; backslashes doubled; quotes inside strings escaped as `\"`).
 - [ ] An object with `"$schema"` and `"questions"`, or a plain array.
+- [ ] A question file with a top-level `files` array keeps its questions under `questions`; otherwise it's read as a set file.
+
+**Set files (if you publish one, 1.1)**
+- [ ] Every path in `files` and `images` opens. Paths are relative to the set file, or full `https://` links.
+- [ ] Image paths inside each question file are relative to that question file.
+- [ ] No entry is another set file; there are 50 files or fewer.
+- [ ] Every question has a stable `id`.
 
 **Each question (needed for import)**
 - [ ] A `stem` (or an image).
