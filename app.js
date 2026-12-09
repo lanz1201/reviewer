@@ -33,7 +33,23 @@
   function saveDaily() { save(KEYS.daily, daily); }
   var studied = load(KEYS.studied, {});                // id -> time marked as studied (Study mode)
   function saveStudied() { save(KEYS.studied, studied); }
-  var prefs = Object.assign({ theme: 'dark', reduceMotion: false, shuffle: true, examDate: '', passMark: 75, sound: true, haptics: true, skipReported: false }, load(KEYS.prefs, {}));
+  var prefs = Object.assign({ theme: 'dark', palette: '', reduceMotion: false, shuffle: true, examDate: '', passMark: 75, sound: true, haptics: true, skipReported: false }, load(KEYS.prefs, {}));
+  // Colour palettes: their tokens live in styles.css under :root[data-palette="id"].
+  var PALETTES = {
+    blueberryCream: { name: "Blueberry Cream", dark: false, page: '#7E95F2', card: '#F6F7FF', accent: '#D04153' },
+    mangoTeal: { name: "Mango & Teal", dark: false, page: '#FFC23D', card: '#FFF9EB', accent: '#0B6E6E' },
+    dragonfruit: { name: "Dragonfruit", dark: false, page: '#D6246E', card: '#FFF4F8', accent: '#1F7A3A' },
+    lavenderHaze: { name: "Lavender Haze", dark: false, page: '#E4DDF7', card: '#FFFFFF', accent: '#5B3FA0' },
+    washi: { name: "Washi Paper", dark: false, page: '#EFE7D8', card: '#FBF8F1', accent: '#A6342A' },
+    glacier: { name: "Glacier", dark: false, page: '#D5E6F2', card: '#FFFFFF', accent: '#1F55C8' },
+    tomatoBasil: { name: "Tomato Basil", dark: false, page: '#2F6B45', card: '#F4FAF2', accent: '#D43D28' },
+    midnightBloom: { name: "Midnight Bloom", dark: true, page: '#141024', card: '#221C38', accent: '#FF7AB8' },
+    espresso: { name: "Espresso Crema", dark: true, page: '#1B1411', card: '#2A201B', accent: '#E9A867' },
+    deepSea: { name: "Deep Sea", dark: true, page: '#071A22', card: '#0F2A35', accent: '#3FE0C5' },
+    eclipse: { name: "Eclipse (OLED)", dark: true, page: '#000000', card: '#121212', accent: '#58C7FF' },
+    clarity: { name: "Clarity", dark: false, page: '#FFFFFF', card: '#FFFFFF', accent: '#0040C0' }
+  };
+  if (prefs.palette && !PALETTES[prefs.palette]) prefs.palette = '';
 
   // Question bank: IndexedDB, with localStorage as a fallback ---------------
   var DB_NAME = 'offline-reviewer', DB_STORE = 'questions', IMG_STORE = 'images';
@@ -2401,8 +2417,17 @@
     return h('section', { class: 'screen' },
       header('Settings', 'Make it yours'),
       h('div', { class: 'card stack pad-lg' },
-        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Theme'),
-          seg([{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }], prefs.theme, function (v) { setPref('theme', v); }, 'Theme')),
+        h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Colour theme'),
+          h('div', { class: 'palettes', role: 'group', 'aria-label': 'Colour theme' },
+            [['', { name: 'Classic', page: '#0a0a0a', card: '#ffffff', accent: '#f67300' }]].concat(Object.keys(PALETTES).map(function (id) { return [id, PALETTES[id]]; }))
+              .map(function (e) {
+                var p = e[1];
+                return h('button', { type: 'button', class: 'palette', 'aria-pressed': String(prefs.palette === e[0]), onclick: function () { setPref('palette', e[0]); } },
+                  h('span', { class: 'palette-sw', style: 'background:' + p.page + ';--sw-card:' + p.card + ';--sw-accent:' + p.accent }),
+                  h('span', null, p.name));
+              }))),
+        prefs.palette ? null : h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Classic mode'),
+          seg([{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System' }], prefs.theme, function (v) { setPref('theme', v); }, 'Classic mode')),
         h('hr', { class: 'divider' }),
         switchRow('Shuffle choices', 'Letters are reassigned each time a question appears.', prefs.shuffle, function (v) { setPref('shuffle', v); }),
         switchRow('Reduce motion', 'Turns off pops, shakes, flashes and pulses.', prefs.reduceMotion, function (v) { setPref('reduceMotion', v); }),
@@ -2816,12 +2841,14 @@
   }
   function applyPrefs() {
     var root = document.documentElement;
-    var dark = prefs.theme === 'dark' || (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    var pal = PALETTES[prefs.palette];
+    var dark = pal ? pal.dark : prefs.theme === 'dark' || (prefs.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    if (pal) root.dataset.palette = prefs.palette; else delete root.dataset.palette;
     root.classList.toggle('dark', dark);
     root.style.colorScheme = dark ? 'dark' : 'light';
     root.dataset.reduceMotion = prefs.reduceMotion ? '1' : '0';
     var tc = document.querySelector('meta[name="theme-color"]');
-    if (tc) tc.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
+    if (tc) tc.setAttribute('content', pal ? pal.page : dark ? '#0a0a0a' : '#ffffff');
   }
 
   document.addEventListener('keydown', function (e) {
@@ -2861,7 +2888,7 @@
       else if (e.key === 'Escape') go('results');
     }
   });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (prefs.theme === 'system') applyPrefs(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (prefs.theme === 'system' && !prefs.palette) applyPrefs(); });
   window.addEventListener('beforeunload', function (e) {
     if (S.run && S.run.mode === 'timed') { e.preventDefault(); e.returnValue = ''; }
   });

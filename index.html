@@ -28,6 +28,10 @@
         var t = p.theme || 'dark';
         var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
         var r = document.documentElement;
+        // Keep in step with PALETTES in app.js (ids, and which ones are dark).
+        var pal = { blueberryCream: 0, mangoTeal: 0, dragonfruit: 0, lavenderHaze: 0, washi: 0, glacier: 0, tomatoBasil: 0,
+          midnightBloom: 1, espresso: 1, deepSea: 1, eclipse: 1, clarity: 0 }[p.palette];
+        if (pal !== undefined) { r.dataset.palette = p.palette; dark = pal === 1; }
         r.classList.toggle('dark', dark);
         r.style.colorScheme = dark ? 'dark' : 'light';
         r.dataset.reduceMotion = p.reduceMotion ? '1' : '0';
