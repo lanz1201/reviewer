@@ -14,16 +14,16 @@
   --radius: .625rem;
 
   --background: #ffffff; --foreground: #0a0a0a; --card: #ffffff;
-  --muted: #f5f5f5; --muted-foreground: #737373;
-  --border: #e5e5e5; --border2: rgba(0,0,0,.16); --input: #e5e5e5; --ring: #a1a1a1; --track: #d7d7d7;
+  --muted: #f5f5f5; --muted-foreground: #666666;
+  --border: #e5e5e5; --border2: rgba(0,0,0,.16); --input: #e5e5e5; --ring: #737373; --track: #d7d7d7;
 
-  --flame: #f67300; --flame-ink: #bd4e00; --flame-edge: #c15d00; --flame-foreground: #321707;
-  --success: #007f3d; --success-ink: #00803f; --success-foreground: #ffffff;
-  --destructive: #e40014; --destructive-ink: #e0000e; --destructive-foreground: #ffffff;
-  --gold: #e7b643; --gold-ink: #906b00; --gold-foreground: #2f2203;
-  --at-risk: #bf4306; --at-risk-ink: #bf4306; --at-risk-foreground: #ffffff;
-  --arcane: #9e6de7; --arcane-ink: #7a45c9; --arcane-foreground: #ffffff;
-  --summit: #0078a2; --summit-ink: #0078a2; --summit-foreground: #ffffff;
+  --flame: #f67300; --flame-ink: #a84500; --flame-edge: #c15d00; --flame-foreground: #321707;
+  --success: #007f3d; --success-ink: #006f36; --success-foreground: #ffffff;
+  --destructive: #e40014; --destructive-ink: #c4000c; --destructive-foreground: #ffffff;
+  --gold: #e7b643; --gold-ink: #7d5d00; --gold-foreground: #2f2203;
+  --at-risk: #bf4306; --at-risk-ink: #ad3c05; --at-risk-foreground: #ffffff;
+  --arcane: #7a45c9; --arcane-ink: #6f3bbd; --arcane-foreground: #ffffff;
+  --summit: #0078a2; --summit-ink: #006a8f; --summit-foreground: #ffffff;
 
   --tint-pct: 11%;
   --flame-tint: color-mix(in oklab, var(--flame) var(--tint-pct), var(--card));
@@ -32,6 +32,9 @@
   --gold-tint: color-mix(in oklab, var(--gold) 18%, var(--card));
   --at-risk-tint: color-mix(in oklab, var(--at-risk) var(--tint-pct), var(--card));
   --face: #f67300; --face-ink: #321707; --face-edge: #c15d00;
+  --flame-line: #c15d00; /* --flame where it is a thin line: Classic Light's orange is too pale for that */
+  /* Mastery chart. Kept apart from the feedback colours: told apart by lightness too, for colour blindness. */
+  --lv-struggling: #7a1c2a; --lv-learning: #c77618; --lv-proficient: #1a83db; --lv-mastered: #236e44;
   --nav-shadow: 0 6px 16px rgba(90,70,48,.14);
 }
 .dark {
@@ -50,6 +53,8 @@
   --tint-pct: 15%;
   --gold-tint: color-mix(in oklab, var(--gold) 16%, var(--card));
   --face: #562f0b; --face-ink: #fafafa; --face-edge: #b35700;
+  --flame-line: var(--flame);
+  --lv-struggling: #cb3b4d; --lv-learning: #ee9e10; --lv-proficient: #2f80aa; --lv-mastered: #5fe39a;
   --nav-shadow: 0 6px 20px rgba(0,0,0,.5);
 }
 
@@ -112,7 +117,7 @@
 :root[data-palette="clarity"] {
   --background: #FFFFFF; --foreground: #000000; --card: #FFFFFF; --muted: #EBEBEB; --muted-foreground: #474747; --border: #C7C7C7; --border2: #999999; --input: #999999; --ring: #000000; --track: #BFBFBF; --flame: #0040C0; --flame-ink: #0040C0; --flame-edge: #002D86; --flame-foreground: #FFFFFF; --success: #0B5CAD; --success-ink: #0B5CAD; --success-foreground: #FFFFFF; --destructive: #8A2F00; --destructive-ink: #8A2F00; --destructive-foreground: #FFFFFF; --gold: #6B4E00; --gold-ink: #6B4E00; --gold-foreground: #FFFFFF; --at-risk: #D67A1A; --at-risk-ink: #AB6215; --at-risk-foreground: #1A1000; --arcane: #6D3BC0; --arcane-foreground: #FFFFFF; --arcane-ink: #6D3BC0; --summit: #3E97D8; --summit-foreground: #1A1000; --summit-ink: #327AAF; --face: #0040C0; --face-ink: #FFFFFF; --face-edge: #002D86; --success-tint: #E4EDF6; --destructive-tint: #F2E8E3; --at-risk-tint: #FAF0E6; --flame-tint: #E3EAF8; --gold-tint: #E4DFD1;
 }
-:root[data-palette="clarity"] :is(.card,.dropzone,.tile,.choice,.why,.flashcard,dialog.sheet,.nav,.palette,.sum-pearl,.gap-chip,.fc-answer,.md mark,.select option,.btn-danger:hover,.btn-miss:hover) { --muted: #E2E2E2; --border: #8A8A8A; --border2: #000000; --input: #000000; --track: #000000; --foreground: #000000; --muted-foreground: #636363; --flame-ink: #0040C0; --success-ink: #0B5CAD; --destructive-ink: #8A2F00; --gold-ink: #6B4E00; --at-risk-ink: #A15C14; --background: #FFFFFF; --arcane-ink: #6D3BC0; --summit-ink: #2E71A3; --ring: #000000; }
+:root[data-palette="clarity"] :is(.card,.dropzone,.tile,.choice,.why,.flashcard,dialog.sheet,.nav,.palette,.sum-pearl,.gap-chip,.fc-answer,.md mark,.select option,.btn-danger:hover,.btn-miss:hover) { --muted: #E2E2E2; --border: #8A8A8A; --border2: #000000; --input: #000000; --track: #8A8A8A; --foreground: #000000; --muted-foreground: #636363; --flame-ink: #0040C0; --success-ink: #0B5CAD; --destructive-ink: #8A2F00; --gold-ink: #6B4E00; --at-risk-ink: #A15C14; --background: #FFFFFF; --arcane-ink: #6D3BC0; --summit-ink: #2E71A3; --ring: #000000; }
 :root[data-palette="clarity"] :is(.tile,.choice,.flashcard,.dropzone):focus-visible { outline-color: #000000; }
 /* Surfaces re-declare color so text with no colour of its own (e.g. .title) uses card ink, not the inherited page ink.
    Class-level specificity: beats the button colour reset, loses to component rules with their own colour. */
@@ -126,6 +131,12 @@
 :root[data-palette] :focus-visible { outline-color: var(--ring); }
 :root[data-palette] .range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--ring); }
 /* ---------- Colour palettes (END generated) ---------- */
+:root[data-palette] { --flame-line: var(--flame); }
+:root[data-palette="clarity"] { --lv-struggling: var(--destructive); --lv-learning: var(--at-risk); --lv-proficient: var(--summit); --lv-mastered: var(--success); }
+/* In these three the accent is about as dark as the page, so anything filled with it needs an edge there. */
+:root:is([data-palette="dragonfruit"], [data-palette="tomatoBasil"], [data-palette="blueberryCream"]) :is(.btn-play, .sticky-actions .btn-flame, .hud .combo) { border: 2px solid var(--foreground); }
+/* Secondary text on a grey or tinted fill. Listed per surface because each one sets its own inks. */
+:where(:root, .card, .dropzone, .tile, .choice, .why, .flashcard, dialog.sheet, .nav, .palette, .sum-pearl, .gap-chip, .fc-answer) { --muted-strong: color-mix(in oklab, var(--muted-foreground) 65%, var(--foreground)); }
 
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -140,7 +151,7 @@ body {
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
-:focus-visible { outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
 .icon { display: inline-flex; width: 1.15em; height: 1.15em; flex: none; }
 .icon svg { width: 100%; height: 100%; }
 
@@ -222,21 +233,21 @@ button:disabled { cursor: default; }
 .tag {
   display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px;
   font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
-  background: var(--muted); color: var(--muted-foreground);
+  background: var(--muted); color: var(--muted-strong);
 }
 .tag.role { background: color-mix(in oklab, var(--role) 16%, var(--card)); color: var(--role-ink); }
 
 .palettes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 8px; }
 .palette { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px 6px 6px; border-radius: 12px; border: 2px solid var(--border); background: var(--card); color: var(--foreground); font: 600 13px/1.2 var(--font-sans); text-align: left; cursor: pointer; transition: border-color .15s var(--ease); }
 .palette:hover { border-color: var(--border2); }
-.palette[aria-pressed="true"] { border-color: var(--flame); }
+.palette[aria-pressed="true"] { border-color: var(--flame-line); }
 .palette-sw { flex: none; position: relative; width: 34px; height: 34px; border-radius: 9px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); overflow: hidden; }
 .palette-sw::before { content: ""; position: absolute; left: 6px; right: 6px; bottom: -4px; height: 18px; border-radius: 5px; background: var(--sw-card); }
 .palette-sw::after { content: ""; position: absolute; right: 9px; bottom: 4px; width: 9px; height: 9px; border-radius: 50%; background: var(--sw-accent); }
 .seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 3px; border-radius: 12px; background: var(--muted); }
 .seg button {
   height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid transparent;
-  background: transparent; color: var(--muted-foreground); font-size: 13px; font-weight: 600;
+  background: transparent; color: var(--muted-strong); font-size: 13px; font-weight: 600;
 }
 .seg button[aria-pressed="true"] { background: var(--background); border-color: var(--border); color: var(--foreground); }
 
@@ -244,13 +255,14 @@ button:disabled { cursor: default; }
 .field > label, .field-label { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted-foreground); }
 .input, .select {
   height: 40px; padding: 0 12px; border-radius: 10px;
-  border: 1px solid var(--input); background: transparent; width: 100%;
+  border: 1px solid color-mix(in oklab, var(--muted-foreground) 75%, transparent); background: transparent; width: 100%;
 }
 .select option { background: var(--card); color: var(--foreground); }
 
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; }
 .switch { position: relative; width: 44px; height: 26px; flex: none; border-radius: 999px; border: 0; background: var(--track); transition: background .15s var(--ease); }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease-out); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch[aria-checked="false"] { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--muted-foreground) 75%, transparent); }
 .switch[aria-checked="true"] { background: var(--success); }
 .switch[aria-checked="true"]::after { transform: translateX(18px); }
 
@@ -260,14 +272,15 @@ button:disabled { cursor: default; }
   padding: 32px 20px; border-radius: 20px; border: 2px dashed var(--border2);
   background: var(--card); cursor: pointer; transition: border-color .15s var(--ease), background .15s var(--ease);
 }
-.dropzone:hover, .dropzone.over { border-color: var(--flame); background: var(--flame-tint); }
+.dropzone:hover, .dropzone.over { border-color: var(--flame-line); background: var(--flame-tint); }
+.dropzone:is(:hover, .over) :is(.muted, .caption, .lead) { color: var(--muted-strong); }
 .dropzone .icon { width: 32px; height: 32px; color: var(--flame-ink); }
 .dropzone input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .list { display: flex; flex-direction: column; }
 .list-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .list-item:first-child { border-top: 0; padding-top: 0; }
 .list-item:last-child { padding-bottom: 0; }
-.file-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--muted); display: grid; place-items: center; color: var(--muted-foreground); flex: none; }
+.file-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--muted); display: grid; place-items: center; color: var(--muted-strong); flex: none; }
 
 /* ---------- Mode tiles ---------- */
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -277,13 +290,13 @@ button:disabled { cursor: default; }
   transition: border-color .15s var(--ease), background .15s var(--ease);
 }
 .tile:hover { border-color: var(--border2); }
-.tile[aria-pressed="true"] { border-color: color-mix(in oklab, var(--face-ink) 30%, var(--face)); background: var(--face); color: var(--face-ink); }
+.tile[aria-pressed="true"] { border-color: color-mix(in oklab, var(--flame-foreground) 30%, var(--flame)); background: var(--flame); color: var(--flame-foreground); }
 .tile-icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--role); color: var(--role-fg); }
 .tile-icon .icon { width: 20px; height: 20px; }
 .tile-label { font-family: var(--font-heading); font-weight: 700; font-size: 16px; line-height: 1.2; }
 .tile-hint { font-size: 12px; color: var(--muted-foreground); }
 .tile[aria-pressed="true"] .tile-hint { color: inherit; }
-.tile[aria-pressed="true"] :is(.tile-icon, .tile-badge) { background: var(--face-ink); color: var(--face); }
+.tile[aria-pressed="true"] :is(.tile-icon, .tile-badge) { background: var(--flame-foreground); color: var(--flame); }
 .tile-badge { position: absolute; top: 12px; right: 12px; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; font: 700 12px/1 var(--font-mono); background: var(--at-risk); color: var(--at-risk-foreground); }
 
 /* ---------- Bars ---------- */
@@ -311,9 +324,12 @@ button:disabled { cursor: default; }
 .mbar.thin { height: 4px; grid-column: 1 / -1; }
 .mbar.thick { height: 14px; }
 .mbar-seg { min-width: 3px; flex-basis: 0; }
+.mbar:not(.thin) .mbar-seg.new { box-shadow: inset 0 0 0 1.5px var(--muted-foreground); border-radius: 0 999px 999px 0; }
+.mbar:not(.thin) .mbar-seg.new:only-child { border-radius: 999px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.swatch.new { background: transparent; box-shadow: inset 0 0 0 2px var(--muted-foreground); }
 
 /* Daily activity columns */
 .cols { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; height: 110px; align-items: end; }
@@ -348,11 +364,12 @@ button:disabled { cursor: default; }
 .choice-text { flex: 1; padding-top: 3px; white-space: pre-wrap; }
 .letter {
   flex: none; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
-  font: 700 13px var(--font-mono); background: var(--muted); color: var(--muted-foreground);
+  font: 700 13px var(--font-mono); background: var(--muted); color: var(--muted-strong);
 }
 .choice-mark { flex: none; width: 22px; height: 22px; margin-top: 4px; }
-.choice[data-state="selected"], .choice[data-state="selected"]:hover:not(:disabled) { border-color: var(--flame); background: var(--flame-tint); }
-.choice[data-state="selected"] .letter { background: var(--flame); color: var(--flame-foreground); }
+/* Picked but not graded yet: neutral ink, because many accents look like "correct" or "wrong". */
+.choice[data-state="selected"], .choice[data-state="selected"]:hover:not(:disabled) { border-color: var(--foreground); background: color-mix(in oklab, var(--foreground) 8%, var(--card)); }
+.choice[data-state="selected"] .letter { background: var(--foreground); color: var(--card); }
 .choice[data-state="correct"] { border-color: var(--success); background: var(--success-tint); }
 .choice[data-state="correct"] .letter { background: var(--success); color: var(--success-foreground); }
 .choice[data-state="correct"] .choice-mark { color: var(--success-ink); }
@@ -362,7 +379,9 @@ button:disabled { cursor: default; }
 .choice[data-state="missed"] { border-color: var(--success); border-style: dashed; }
 .choice[data-state="missed"] .letter { background: var(--success-tint); color: var(--success-ink); }
 .choice[data-state="missed"] .choice-mark { color: var(--success-ink); }
-.choice[data-state="dim"] { opacity: .55; }
+/* Dimmed by colour, not opacity, so the reason stays readable. */
+.choice[data-state="dim"] { color: var(--muted-foreground); }
+.choice[data-state="dim"] .letter, .study-card .opt-row.dim .verdict-disc { background: transparent; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--border2); }
 
 .verdict-line { display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-weight: 700; font-size: 17px; }
 .verdict-line.ok { color: var(--success-ink); }
@@ -411,7 +430,7 @@ button:disabled { cursor: default; }
 /* Practice: each choice's reason inside the choice after the reveal */
 .choice-why { display: block; margin-top: 6px; font-size: 13.5px; font-weight: 400; color: var(--muted-foreground); white-space: normal; }
 .choice-why[hidden] { display: none; }
-.choice[data-state="dim"]:has(.choice-why:not([hidden])) { opacity: .8; }
+.choice:is([data-state="correct"], [data-state="wrong"], [data-state="missed"]) .choice-why, .fc-answer .opt-why, .sum-pearl :is(.muted, blockquote), .import-warn :is(.muted, .caption) { color: var(--muted-strong); }
 .more-reasons { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 6px 2px; border: 0; background: none; color: var(--muted-foreground); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .more-reasons .icon { transition: transform .2s var(--ease-out); }
 .more-reasons[aria-expanded="true"] .icon { transform: rotate(180deg); }
@@ -430,10 +449,10 @@ button:disabled { cursor: default; }
 .q-img.small-img img { max-height: 160px; }
 .md-img { display: block; max-width: 100%; max-height: 420px; height: auto; margin: .3em 0 .65em; border-radius: 10px; border: 1px solid var(--border); background: #fff; }
 .img-missing { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--border);
-  background: var(--muted); color: var(--muted-foreground); font-size: 13px; text-align: left; white-space: normal; }
+  background: var(--muted); color: var(--muted-strong); font-size: 13px; text-align: left; white-space: normal; }
 .img-missing .icon { flex: none; }
 .img-missing-t { display: block; font-weight: 700; }
-.img-missing-n { display: block; font-size: 11px; overflow-wrap: anywhere; opacity: .85; }
+.img-missing-n { display: block; font-size: 11px; overflow-wrap: anywhere; }
 dialog.lightbox { max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; margin: 0; padding: 16px; border: 0;
   background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 dialog.lightbox:not([open]) { display: none; }
@@ -444,6 +463,7 @@ dialog.lightbox img { max-width: 100%; max-height: calc(100dvh - 90px); object-f
 
 /* Import warnings */
 .import-warn { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--muted); }
+.import-warn { --at-risk-ink: color-mix(in oklab, var(--at-risk) 50%, var(--foreground)); }
 .import-warn li { overflow-wrap: anywhere; }
 .kbd-hint { font-size: 12px; color: var(--muted-foreground); text-align: center; }
 .kbd { font: 600 11px var(--font-mono); padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; }
@@ -466,7 +486,7 @@ dialog.lightbox img { max-width: 100%; max-height: calc(100dvh - 90px); object-f
 .flashcard.front .img-missing { background: transparent; border-color: currentColor; }
 .flashcard.front .stem { font-size: 20px; }
 .flashcard.back .role-ink { color: var(--flame-ink); }
-.flashcard.back { border-color: var(--flame); border-top-width: 12px; touch-action: pan-y; user-select: none; }
+.flashcard.back { border-color: var(--flame-line); border-top-width: 12px; touch-action: pan-y; user-select: none; }
 .flip-hint { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 8px; font-size: 12px; color: var(--muted-foreground); }
 .fc-stem { margin: 0; font-size: 13px; color: var(--muted-foreground); white-space: pre-wrap; }
 .fc-answer { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--success-tint); font-weight: 600; font-size: 16px; }
@@ -506,7 +526,7 @@ dialog.sheet::backdrop { background: rgba(0, 0, 0, .55); }
 .gap-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font: 700 12px var(--font-mono); }
 .gap-chip.ok { background: var(--success-tint); color: var(--success-ink); }
 .gap-chip.bad { background: var(--at-risk-tint); color: var(--at-risk-ink); }
-.verdict-disc { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--muted); color: var(--muted-foreground); }
+.verdict-disc { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--muted); color: var(--muted-strong); }
 .verdict-disc .icon { width: 16px; height: 16px; }
 .verdict-disc[data-verdict="correct"] { background: var(--success); color: var(--success-foreground); }
 .verdict-disc[data-verdict="incorrect"] { background: var(--destructive); color: var(--destructive-foreground); }
@@ -598,15 +618,15 @@ details > summary::-webkit-details-marker { display: none; }
 .range:disabled { opacity: .4; cursor: default; }
 .range::-webkit-slider-runnable-track {
   height: 8px; border-radius: 999px;
-  background: linear-gradient(to right, var(--flame) var(--fill), var(--track) var(--fill));
+  background: linear-gradient(to right, var(--flame-line) var(--fill), var(--track) var(--fill));
 }
 .range::-moz-range-track { height: 8px; border-radius: 999px; background: var(--track); }
-.range::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--flame); }
+.range::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--flame-line); }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%;
-  background: var(--background); border: 3px solid var(--flame); box-shadow: 0 2px 0 var(--flame-edge);
+  background: var(--background); border: 3px solid var(--flame-line); box-shadow: 0 2px 0 var(--flame-edge);
 }
-.range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--background); border: 3px solid var(--flame); }
+.range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--background); border: 3px solid var(--flame-line); }
 .range:focus-visible { outline: none; }
 .range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in oklab, var(--flame) 35%, transparent); }
 
@@ -617,7 +637,7 @@ details > summary::-webkit-details-marker { display: none; }
 .study-card { gap: 10px; }
 .study-card.is-studied { border-color: color-mix(in oklab, var(--success) 40%, var(--border)); }
 .study-card .opt-row { padding: 9px 0; }
-.study-card .opt-row.dim { opacity: .55; }
+.study-card .opt-row.dim { color: var(--muted-foreground); }
 .study-actions { flex-wrap: wrap; gap: 8px; }
 .study-actions .btn { height: 40px; flex: 1 1 140px; justify-content: center; }
 .study-actions .btn .icon { width: 18px; height: 18px; }

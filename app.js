@@ -1952,8 +1952,8 @@
       'aria-label': order.filter(function (i) { return levels[i]; }).map(function (i) { return levels[i] + ' ' + LEVELS[i].label.toLowerCase(); }).join(', ') || 'No questions' },
       order.map(function (i) {
         if (!levels[i]) return null;
-        return h('span', { class: 'mbar-seg', title: LEVELS[i].label + ': ' + levels[i] + ' (' + fmtPct(pct(levels[i], total)) + '%)',
-          style: 'flex-grow:' + levels[i] + ';' + (LEVELS[i].role ? 'background:var(--' + LEVELS[i].role + ')' : 'background:var(--track)') });
+        return h('span', { class: 'mbar-seg' + (i ? '' : ' new'), title: LEVELS[i].label + ': ' + levels[i] + ' (' + fmtPct(pct(levels[i], total)) + '%)',
+          style: 'flex-grow:' + levels[i] + ';' + (i ? 'background:var(--lv-' + LEVELS[i].key + ')' : 'background:var(--track)') });
       }));
   }
 
@@ -2229,7 +2229,7 @@
         h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!st.topics.length), onclick: function () { set('topics', []); } }, 'All'),
         topics.map(function (t) {
           return h('button', { type: 'button', class: 'chip', 'data-name': t.toLowerCase(), 'aria-pressed': String(st.topics.indexOf(t) !== -1),
-            onclick: function () { toggleIn('topics', t); } }, t, h('span', { class: 'mono', style: 'opacity:.6' }, topicCounts[t]));
+            onclick: function () { toggleIn('topics', t); } }, t, h('span', { class: 'mono' }, topicCounts[t]));
         }));
       var search = topics.length > 12 ? h('input', { class: 'input input-sm', type: 'search', placeholder: 'Find a topic', 'aria-label': 'Find a topic',
         oninput: function (e) {
@@ -2317,14 +2317,14 @@
             h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!st.subjects.length), onclick: function () { set('subjects', []); } }, 'All'),
             allSubs.map(function (s) {
               return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.subjects.indexOf(s.name) !== -1),
-                onclick: function () { toggleIn('subjects', s.name); } }, s.name, h('span', { class: 'mono', style: 'opacity:.6' }, s.count));
+                onclick: function () { toggleIn('subjects', s.name); } }, s.name, h('span', { class: 'mono' }, s.count));
             }))),
         topicField(),
         diffs.length > 1 ? h('div', { class: 'field' },
           h('span', { class: 'field-label' }, 'Difficulty'),
           h('div', { class: 'chips' }, diffs.map(function (d) {
             return h('button', { type: 'button', class: 'chip', 'aria-pressed': String(st.difficulty.indexOf(d) !== -1),
-              onclick: function () { toggleIn('difficulty', d); } }, titleCase(d), h('span', { class: 'mono', style: 'opacity:.6' }, diffCounts[d]));
+              onclick: function () { toggleIn('difficulty', d); } }, titleCase(d), h('span', { class: 'mono' }, diffCounts[d]));
           }))) : null,
         st.mode !== 'mistakes' ? h('div', { class: 'field' },
           h('span', { class: 'field-label' }, 'Questions'),
@@ -2428,7 +2428,7 @@
     } else if (!timed && q.sata) {
       after = h('div', { class: 'sticky-actions' },
         h('button', { class: 'btn btn-flame btn-block', style: 'height:52px;border-radius:16px;font-size:16px', disabled: !picks.length, onclick: submit },
-          'Submit', h('span', { class: 'mono', style: 'opacity:.7' }, picks.length ? '(' + picks.length + ')' : '')));
+          'Submit', h('span', { class: 'mono' }, picks.length ? '(' + picks.length + ')' : '')));
     } else if (timed) {
       var answered = r.picks.filter(function (p) { return p.length; }).length;
       var lastQ = r.idx === r.queue.length - 1;
@@ -2708,7 +2708,7 @@
       masteryBar(levels, { size: 'thick' }),
       h('div', { class: 'legend' }, [4, 3, 2, 1, 0].map(function (i) {
         return h('div', { class: 'legend-item', title: LEVELS[i].desc },
-          h('span', { class: 'swatch', style: 'background:var(--' + (LEVELS[i].role || 'track') + ')' }),
+          h('span', { class: 'swatch' + (i ? '' : ' new'), style: i ? 'background:var(--lv-' + LEVELS[i].key + ')' : null }),
           h('span', null, LEVELS[i].label),
           h('span', { class: 'mono muted' }, levels[i]));
       })),
@@ -2736,8 +2736,8 @@
       h('div', { class: 'row between' },
         h('h2', { class: 'section-title' }, 'Last 14 days'),
         h('div', { class: 'legend' },
-          h('div', { class: 'legend-item' }, h('span', { class: 'swatch', style: 'background:var(--success)' }), 'Right'),
-          h('div', { class: 'legend-item' }, h('span', { class: 'swatch', style: 'background:var(--at-risk)' }), 'Missed'))),
+          h('div', { class: 'legend-item' }, h('span', { class: 'swatch', style: 'background:var(--lv-mastered)' }), 'Right'),
+          h('div', { class: 'legend-item' }, h('span', { class: 'swatch', style: 'background:var(--lv-learning)' }), 'Missed'))),
       hasActivity ? h('div', { class: 'cols', role: 'img', 'aria-label': 'Answers per day for the last 14 days' }, days.map(function (x, idx) {
         var label = x.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' +
           (x.a ? plural(x.a, 'answer') + ', ' + x.c + ' right (' + Math.round(pct(x.c, x.a)) + '%)' : 'no answers');
@@ -2745,8 +2745,8 @@
         return h('div', { class: 'col' + (idx === 13 ? ' today' : ''), title: label },
           h('div', { class: 'col-area' },
             h('div', { class: 'col-stack', style: 'height:' + Math.max(x.a ? 4 : 0, hPct) + '%' },
-              x.a - x.c ? h('span', { style: 'flex-grow:' + (x.a - x.c) + ';background:var(--at-risk)' }) : null,
-              x.c ? h('span', { style: 'flex-grow:' + x.c + ';background:var(--success)' }) : null)),
+              x.a - x.c ? h('span', { style: 'flex-grow:' + (x.a - x.c) + ';background:var(--lv-learning)' }) : null,
+              x.c ? h('span', { style: 'flex-grow:' + x.c + ';background:var(--lv-mastered)' }) : null)),
           h('span', { class: 'col-lbl' }, x.date.toLocaleDateString(undefined, { weekday: 'narrow' })));
       })) : h('p', { class: 'small muted', style: 'margin:0' }, 'Answers from now on show up here, day by day.'),
       hasActivity ? h('div', { class: 'row wrap small', style: 'gap:4px 16px' },
@@ -3136,7 +3136,7 @@
       h('button', { type: 'button', class: 'chip', 'aria-pressed': String(!selected.length), onclick: onAll }, 'All'),
       items.map(function (t) {
         return h('button', { type: 'button', class: 'chip', 'data-name': t.toLowerCase(), 'aria-pressed': String(selected.indexOf(t) !== -1),
-          onclick: function () { onToggle(t); } }, fmt ? fmt(t) : t, h('span', { class: 'mono', style: 'opacity:.6' }, counts[t]));
+          onclick: function () { onToggle(t); } }, fmt ? fmt(t) : t, h('span', { class: 'mono' }, counts[t]));
       }));
     var find = searchable && items.length > 12 ? h('input', { class: 'input input-sm', type: 'search', placeholder: 'Find a ' + label.toLowerCase().replace(/s$/, ''), 'aria-label': 'Find a topic',
       oninput: function (e) {
