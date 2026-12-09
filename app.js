@@ -147,6 +147,12 @@
     }
     return Promise.resolve(save(KEYS.bank, bank) ? '' : 'too big for this browser’s small storage');
   }
+  function persistRemove(ids) {
+    save(KEYS.files, files);
+    if (db) return idbWrite(function (st) { ids.forEach(function (id) { st.delete(id); }); }).catch(function () {});
+    save(KEYS.bank, bank);
+    return Promise.resolve();
+  }
   function persistClear() {
     save(KEYS.files, files);
     try { localStorage.removeItem(KEYS.bank); } catch (e) { /* ignore */ }
@@ -335,6 +341,7 @@
     image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
     layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/>',
     download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>'
   };
 
@@ -1045,7 +1052,7 @@
   }
   async function importNow(fileList) {
     var report = { added: 0, updated: 0, unchanged: 0, skipped: 0, reasons: {}, errors: [],
-      clashes: [], repeats: 0, lookalikes: [], images: 0 };
+      clashes: [], repeats: 0, lookalikes: [], images: 0, same: 0, gone: [] };
     var changed = [];
     var busy = setTimeout(function () { toast('Reading ' + plural(fileList.length, 'file') + '…'); }, 400);
     try {
@@ -1057,7 +1064,7 @@
     if (saveFail) report.errors.push('The questions could not be saved on this device (' + saveFail + '). They work until you close the app; load the files again next time.');
     S.lastImport = report;
     render();
-    var total = report.added + report.updated + report.unchanged;
+    var total = report.added + report.updated + report.unchanged + report.same;
     var imgNote = report.images ? plural(report.images, 'image') : '';
     var problems = report.errors.length ? ' · ' + plural(report.errors.length, 'problem') + ', see Last import' : '';
     toast((!total ? (imgNote ? 'Added ' + imgNote : 'No questions loaded')
@@ -1066,8 +1073,12 @@
     // Save the web images these questions use, so they show offline too.
     var web = {};
     changed.forEach(function (q) { imageRefs(q).forEach(function (src) { if (isRemote(src) && !images[src]) web[src] = 1; }); });
+    fileList.forEach(function (f) { (f.preload || []).forEach(function (src) { if (!images[src]) web[src] = 1; }); });
     saveWebImages(Object.keys(web));
+    return report;
   }
+  // Same question, same content (where it came from aside): nothing to save.
+  function contentKey(q) { var o = Object.assign({}, q); delete o.source; return JSON.stringify(o); }
   async function importInto(fileList, report, changed) {
     // Image files first, so the questions that use them find them. Each is copied into memory
     // now: a file that's moved or changed later can't break the saved copy.
@@ -1099,15 +1110,19 @@
       catch (e) { report.errors.push(file.name + READ_FAIL); continue; }
       try { data = parseText(text); }
       catch (e) { report.errors.push(file.name + ': not valid JSON'); continue; }
-      var list = extractList(data), valid = 0;
+      if (isSet(data)) { report.errors.push(file.name + ': this is a set file (a list of question files). Load it from its link in “From a link or pasted text” so its files can be fetched.'); continue; }
+      var list = extractList(data), valid = 0, inFile = {};
       list.forEach(function (raw, pos) {
         var n = normalize(raw);
         if (n.skip) { report.skipped++; report.reasons[n.skip] = (report.reasons[n.skip] || 0) + 1; return; }
         valid++;
         var item = n.item, prev = bank[item.id];
+        var base = raw && typeof raw.__base === 'string' ? raw.__base : file.baseUrl;
+        if (base) rebaseItem(item, base);
         item.source = file.name;
         var where = file.name + ' #' + (pos + 1);
         if (seen[item.id]) report.repeats++;
+        inFile[item.id] = 1;
         // Same id, different question: one of them is about to be lost.
         if (prev && !sameQuestion(prev, item)) {
           var keepNew = (item.lastSeenAt || '') >= (prev.lastSeenAt || '');
@@ -1120,12 +1135,24 @@
         if (bySig[sig] && bySig[sig] !== item.id && report.lookalikes.length < 50)
           report.lookalikes.push({ id: item.id, other: bySig[sig], where: where, stem: snippet(item.stem) });
         if (!prev) { bank[item.id] = item; changed.push(item); report.added++; }
+        else if (contentKey(prev) === contentKey(item)) report.same++;
         else if ((item.lastSeenAt || '') >= (prev.lastSeenAt || '')) { bank[item.id] = item; changed.push(item); report.updated++; }
         else report.unchanged++;
         bySig[stemSig(bank[item.id]) + '\u0002' + choiceSig(bank[item.id])] = item.id;
       });
+      // A linked file checked again: questions it no longer has are listed (kept until removed).
+      if (file.srcUrl && valid) {
+        var gone = bankList().filter(function (q) { return q.source === file.name && !inFile[q.id]; }).map(function (q) { return q.id; });
+        if (gone.length) report.gone.push({ file: file.name, ids: gone });
+      }
+      // A linked file that now has nothing usable keeps its old record, so it's checked again later.
+      if (file.srcUrl && !valid) { report.errors.push(file.name + ': no usable questions in it now. Nothing was changed.'); continue; }
       files = files.filter(function (x) { return x.name !== file.name; });
-      files.unshift({ name: file.name, count: valid, at: Date.now() });
+      var entry = file.srcUrl ? { name: file.name, count: valid, at: Date.now(), url: file.srcUrl, hash: hash(text), checked: Date.now() }
+        : { name: file.name, count: valid, at: Date.now() };
+      if (file.setTitle) entry.title = file.setTitle;
+      if (file.partCount) entry.parts = file.partCount;
+      files.unshift(entry);
     }
   }
   // Files dropped as a folder: walk it, keeping each file's path inside the folder.
@@ -1150,6 +1177,357 @@
     }
     for (var i = 0; i < entries.length; i++) await walk(entries[i], '');
     return out;
+  }
+
+  // Import from a link or pasted text ---------------------------------------------
+  // A link is fetched in the browser, so the host must allow it (CORS). Share-page links from
+  // common hosts are turned into their raw-file form first.
+  var PASTE_HOSTS = /(^|\.)(pastebin\.com|hastebin\.com|toptal\.com|paste\.ee|rentry\.co|rentry\.org|dpaste\.org|dpaste\.com|controlc\.com|justpaste\.it)$/i;
+  function rawUrl(input) {
+    var u;
+    try { u = new URL(str(input)); } catch (e) { return null; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    var host = u.hostname.replace(/^www\./i, '').toLowerCase(), p = u.pathname, m;
+    // pastebin.com/AbCd1234 -> pastebin.com/raw/AbCd1234
+    if (host === 'pastebin.com' && (m = /^\/([A-Za-z0-9]{4,})\/?$/.exec(p))) return 'https://pastebin.com/raw/' + m[1];
+    // github.com/user/repo/blob/branch/path -> raw.githubusercontent.com/user/repo/branch/path
+    if (host === 'github.com' && (m = /^\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+)$/.exec(p))) return 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3];
+    // gist.github.com/user/id -> its first file, raw
+    if (host === 'gist.github.com' && (m = /^\/([^/]+)\/([0-9a-f]+)\/?$/i.exec(p))) return 'https://gist.githubusercontent.com/' + m[1] + '/' + m[2] + '/raw';
+    if (host === 'rentry.co' || host === 'rentry.org') { if ((m = /^\/([^/]+)\/?$/.exec(p)) && m[1] !== 'raw') return 'https://' + host + '/' + m[1] + '/raw'; }
+    if (host === 'dropbox.com' || host === 'dl.dropboxusercontent.com') { u.searchParams.set('dl', '1'); return u.href; }
+    return u.href;
+  }
+  // Relative image paths in a linked file point next to that file ("images/a.png" in
+  // https://host/sets/q.json -> https://host/sets/images/a.png). Not for paste sites, whose
+  // addresses aren't folders: there they stay file names, matched to images loaded here.
+  function rebaseRef(src, base) {
+    if (!src || isRemote(src) || isData(src) || /^[a-z]:[\\/]/i.test(src) || /^[a-z][a-z0-9+.-]*:/i.test(src)) return src;
+    try { var abs = new URL(src, base).href; return isRemote(abs) ? abs : src; } catch (e) { return src; }
+  }
+  function rebaseText(t, base) {
+    if (!t) return t;
+    return t.replace(/(!\[[^\]]*\]\(\s*<?)([^)\s>]+)/g, function (_, pre, src) { return pre + rebaseRef(src, base); })
+      .replace(/(<img\b[^>]*?\bsrc\s*=\s*(["']))(.*?)\2/gi, function (_, pre, q, src) { return pre + rebaseRef(src, base) + q; });
+  }
+  function rebaseItem(item, base) {
+    item.images = item.images.map(function (im) { return Object.assign({}, im, { src: rebaseRef(im.src, base) }); });
+    item.choices.forEach(function (c) {
+      if (c.image) c.image = Object.assign({}, c.image, { src: rebaseRef(c.image.src, base) });
+      if (c.why) c.why = rebaseText(c.why, base);
+    });
+    item.rationale = rebaseText(item.rationale, base);
+  }
+  function linkName(url) {
+    var s = url.replace(/^https?:\/\//i, '');
+    try { s = decodeURIComponent(s); } catch (e) { /* keep */ }
+    return s;
+  }
+  var MAX_FETCH = 30 * 1024 * 1024, MAX_PARTS = 50;
+  function checkLink(url) {
+    if (!url) throw new Error('That isn’t a web address. It should start with https://');
+    if (/^http:/i.test(url) && location.protocol === 'https:') throw new Error('Use an https:// link. This app can’t open plain http:// addresses.');
+    if (!navigator.onLine) throw new Error('You’re offline. Connect to the internet to load a link.');
+  }
+  // Downloads a raw link: { blob, finalUrl }. Throws an Error whose message is ready to show.
+  async function fetchLink(url) {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 30000);
+    var res, blob;
+    try {
+      try { res = await withTimeout(fetch(url, { mode: 'cors', credentials: 'omit', signal: ctl ? ctl.signal : undefined }), 32000, 'Loading the link'); }
+      catch (e) {
+        if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) throw new Error('The link took too long to answer. Try again.');
+        if (/(^|\.)pastebin\.com$/i.test(new URL(url).hostname)) throw new Error('Pastebin doesn’t let apps read its pastes. Open the paste, copy all its text and paste it here instead, or put the file on a GitHub Gist or rentry.co.');
+        throw new Error(new URL(url).hostname + ' doesn’t let apps read its files, or couldn’t be reached. Use a raw-file link (GitHub, a Gist, your own site) or copy the text and paste it here instead.');
+      }
+      if (!res.ok) throw new Error('The link answered “' + res.status + (res.statusText ? ' ' + res.statusText : '') + '”. Check that it’s right and public.');
+      var len = +res.headers.get('content-length');
+      if (len > MAX_FETCH) throw new Error('That file is too big (over 30 MB).');
+      blob = await withTimeout(res.blob(), 60000, 'Downloading the link');
+    } finally { clearTimeout(timer); }
+    if (blob.size > MAX_FETCH) throw new Error('That file is too big (over 30 MB).');
+    return { blob: blob, finalUrl: res.url || url };
+  }
+  function urlFileName(url) {
+    var name = baseName(url.split(/[?#]/)[0]);
+    try { name = decodeURIComponent(name); } catch (e) { /* keep */ }
+    return name;
+  }
+  function isImageBlob(blob, url) { return /^image\//.test(blob.type) || IMG_EXT.test(urlFileName(url)); }
+  async function blobText(blob) {
+    var text = await blob.text();
+    if (/^\s*</.test(text)) throw new Error('That link opened a web page, not a question file. Use the link to the raw .json file.');
+    return text;
+  }
+  // Fetches a link and returns a File for importFiles: a question file, an image, or a set
+  // (see setFile). Throws an Error whose message is ready to show.
+  async function fetchAsFile(input) {
+    var url = rawUrl(input);
+    checkLink(url);
+    var got = await fetchLink(url), blob = got.blob, finalUrl = got.finalUrl;
+    if (isImageBlob(blob, finalUrl)) {
+      var name = urlFileName(finalUrl);
+      if (!IMG_EXT.test(name)) name = (name || 'image') + '.' + (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg').replace(/\+.*/, '');
+      var img = new File([blob], name, { type: imageType(name, blob.type) });
+      img.relPath = name; // matched by file name, like an image chosen from the device
+      return img;
+    }
+    var text = await blobText(blob), data = null;
+    try { data = parseText(text); } catch (e) { /* the importer reports it */ }
+    if (isSet(data)) return setFile(data, url, finalUrl);
+    var file = new File([text], linkName(url), { type: 'application/json' });
+    file.srcUrl = url;
+    if (!PASTE_HOSTS.test(new URL(finalUrl).hostname)) file.baseUrl = finalUrl;
+    return file;
+  }
+  // A set: { "title", "files": [question files…], "images": [images to save for offline] }.
+  // Entries are addresses, relative to the set file or full https:// links.
+  function isSet(data) {
+    return !!data && typeof data === 'object' && !Array.isArray(data) && Array.isArray(data.files) &&
+      !Array.isArray(data.questions) && !Array.isArray(data.items) && !Array.isArray(data.data);
+  }
+  function setEntry(v) { return str(v && typeof v === 'object' ? firstOf(v, ['url', 'src', 'path', 'href', 'file']) : v); }
+  // Fetches every file a set lists and returns them as one question file, so the set loads,
+  // shares and updates as a whole. Each question remembers its own file's address (__base),
+  // so relative images resolve next to the file that uses them. Any part failing fails the set
+  // (a partial set would make an update look like questions were removed).
+  async function setFile(set, srcUrl, base) {
+    function resolve(entry) {
+      var abs;
+      if (isRemote(entry)) abs = entry;
+      else if (base) { try { abs = new URL(entry, base).href; } catch (e) { abs = ''; } }
+      else throw new Error('“' + entry + '” needs a full https:// address: a pasted set has no address of its own to start from.');
+      abs = rawUrl(abs);
+      if (!abs) throw new Error('“' + entry + '” isn’t a usable address.');
+      return abs;
+    }
+    var entries = set.files.map(setEntry).filter(Boolean);
+    if (!entries.length) throw new Error('That set file doesn’t list any files.');
+    if (entries.length > MAX_PARTS) throw new Error('That set lists ' + entries.length + ' files; the most is ' + MAX_PARTS + '.');
+    var preload = (Array.isArray(set.images) ? set.images : []).map(setEntry).filter(Boolean).map(resolve);
+    var parts = [], questions = [], seen = {};
+    for (var i = 0; i < entries.length; i++) {
+      var url = resolve(entries[i]);
+      if (seen[url]) continue;
+      seen[url] = 1;
+      if (IMG_EXT.test(urlFileName(url))) { preload.push(url); continue; }
+      var label = urlFileName(url) || entries[i];
+      try {
+        checkLink(url);
+        var got = await fetchLink(url);
+        if (isImageBlob(got.blob, got.finalUrl)) { preload.push(url); continue; }
+        var data;
+        try { data = parseText(await blobText(got.blob)); } catch (e) { throw /JSON/.test(e.message) ? new Error('not valid JSON') : e; }
+        if (isSet(data)) throw new Error('it’s a set file itself; sets can’t list other sets');
+        var partBase = PASTE_HOSTS.test(new URL(got.finalUrl).hostname) ? '' : got.finalUrl;
+        extractList(data).forEach(function (raw) {
+          if (partBase && raw && typeof raw === 'object' && !Array.isArray(raw)) raw.__base = partBase;
+          questions.push(raw);
+        });
+        parts.push(label);
+      } catch (e) {
+        throw new Error('The set’s file “' + label + '” couldn’t be loaded: ' + ((e && e.message) || 'error').replace(/^./, function (c) { return c.toLowerCase(); }));
+      }
+    }
+    if (!parts.length) throw new Error('That set doesn’t list any question files.');
+    var file = new File([JSON.stringify({ questions: questions, images: preload })],
+      srcUrl ? linkName(srcUrl) : pastedFile('').name.replace(/^Pasted/, 'Pasted set'), { type: 'application/json' });
+    if (srcUrl) file.srcUrl = srcUrl;
+    file.setTitle = str(set.title);
+    file.partCount = parts.length;
+    file.preload = preload.filter(isRemote);
+    return file;
+  }
+  function pastedFile(text) {
+    var d = new Date();
+    return new File([text], 'Pasted ' + d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' +
+      d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }), { type: 'application/json' });
+  }
+  // The Library box takes either a link or the questions themselves.
+  async function importFromBox() {
+    var text = str(S.paste.text);
+    if (!text || S.paste.busy) return;
+    S.paste.error = '';
+    var isLink = /^https?:\/\/\S+$/i.test(text);
+    var pasted;
+    if (!isLink) {
+      try { pasted = parseText(text); } catch (e) { S.paste.error = 'That isn’t valid JSON, or a link. Check that the whole text was copied.'; render(); return; }
+      if (!isSet(pasted)) {
+        S.paste.text = '';
+        await importFiles([pastedFile(text)]);
+        return;
+      }
+    }
+    S.paste.busy = true; render();
+    var file;
+    try { file = pasted ? await setFile(pasted, null, null) : await fetchAsFile(text); }
+    catch (e) { S.paste.error = (e && e.message) || 'The link couldn’t be loaded.'; }
+    S.paste.busy = false;
+    if (!file) { render(); return; }
+    S.paste.text = '';
+    await importFiles([file]);
+  }
+
+  // Share links -------------------------------------------------------------------
+  // <app address>?import=<link to a .json or image>. Opening one fetches the file and asks
+  // before importing anything; the address is cleaned up so a reload doesn't ask again.
+  function shareLink(url) { return location.origin + location.pathname + '?import=' + encodeURIComponent(url); }
+  function shareFileLink(f) {
+    var link = shareLink(f.url), title = f.name.replace(/^.*\//, '') || 'Questions';
+    if (navigator.share) {
+      navigator.share({ title: title, text: 'Questions for Reviewer: ' + title, url: link }).catch(function (e) {
+        if (e && e.name !== 'AbortError') copyLink(link);
+      });
+    } else copyLink(link);
+  }
+  function copyLink(link) {
+    var done = function () { toast('Share link copied'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { prompt('Copy this share link:', link); });
+    } else prompt('Copy this share link:', link);
+  }
+  function takeShareParam() {
+    var q = new URLSearchParams(location.search), url = q.get('import');
+    if (url == null) return null;
+    q.delete('import');
+    var rest = q.toString();
+    try { history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch (e) { /* ignore */ }
+    return str(url);
+  }
+  async function openShareLink(url) {
+    var host = '';
+    try { host = new URL(rawUrl(url) || url).hostname; } catch (e) { /* shown as the link itself */ }
+    S.incoming = { url: url, host: host, busy: true };
+    S.screen = 'library';
+    render();
+    try {
+      var file = await fetchAsFile(url), inc = S.incoming;
+      if (!inc || inc.url !== url) return; // dismissed meanwhile
+      inc.file = file;
+      inc.title = file.setTitle || ''; inc.parts = file.partCount || 0;
+      if (isImageFile(file)) inc.images = 1;
+      else {
+        var list = extractList(parseText(await readFile(file)));
+        inc.count = list.filter(function (raw) { return !normalize(raw).skip; }).length;
+        inc.skipped = list.length - inc.count;
+        if (!inc.count) inc.error = list.length ? 'None of the ' + plural(list.length, 'item') + ' in that file could be used as a question.' : 'That file has no questions in it.';
+      }
+    } catch (e) {
+      if (S.incoming && S.incoming.url === url) S.incoming.error = /JSON/.test((e && e.message) || '') ? 'That link isn’t a question file (not valid JSON).' : ((e && e.message) || 'The link couldn’t be loaded.');
+    }
+    if (S.incoming && S.incoming.url === url) { S.incoming.busy = false; render(); }
+  }
+  function incomingCard() {
+    var inc = S.incoming;
+    if (!inc) return null;
+    var dismiss = function () { S.incoming = null; render(); };
+    var what = inc.busy ? 'Checking the link…' : inc.error ? 'This shared link couldn’t be loaded'
+      : inc.images ? 'Add a shared image?' : 'Add ' + plural(inc.count, 'shared question') + '?';
+    return h('div', { class: 'card stack incoming', role: 'region', 'aria-label': 'Shared link' },
+      h('p', { class: 'eyebrow' }, 'Shared link'),
+      h('h2', { class: 'section-title', style: 'margin:0' }, what),
+      inc.title || inc.parts > 1 ? h('p', { class: 'small', style: 'margin:0;font-weight:600' },
+        (inc.title ? '“' + inc.title + '”' : '') + (inc.title && inc.parts > 1 ? ' · ' : '') + (inc.parts > 1 ? 'a set of ' + inc.parts + ' files' : '')) : null,
+      h('p', { class: 'small muted mono', style: 'margin:0;word-break:break-all' }, (inc.host ? 'From ' + inc.host + ': ' : 'Link: ') + snippet(linkName(inc.url), 140)),
+      inc.error ? h('p', { class: 'small', role: 'alert', style: 'margin:0;color:var(--destructive-ink)' }, inc.error) : null,
+      !inc.busy && !inc.error ? h('p', { class: 'caption', style: 'margin:0' },
+        (inc.skipped ? plural(inc.skipped, 'item') + ' in it can’t be used and will be skipped. ' : '')
+        + (inc.images ? 'It’s saved on this device for the questions that use it.' : 'Questions you already have are updated, and your progress is kept.')
+        + ' Only add files from people you trust.') : null,
+      h('div', { class: 'row wrap', style: 'gap:10px' },
+        !inc.busy && !inc.error ? h('button', { type: 'button', class: 'btn btn-flame', onclick: function () {
+          var file = inc.file;
+          S.incoming = null;
+          importFiles([file]);
+        } }, icon('download'), inc.images ? 'Add image' : 'Add questions') : null,
+        inc.error && !inc.busy && rawUrl(inc.url) ? h('button', { type: 'button', class: 'btn btn-outline', onclick: function () { openShareLink(inc.url); } }, 'Try again') : null,
+        h('button', { type: 'button', class: 'btn btn-ghost', onclick: dismiss }, inc.busy || inc.error ? 'Dismiss' : 'Not now')));
+  }
+
+  // Updates for linked files ----------------------------------------------------
+  // Each linked file keeps a fingerprint of its text. Checking fetches the link again and
+  // imports only when the text changed. On open, linked files not checked for 12 hours are
+  // checked in the background and only marked; nothing changes until "Update" is tapped.
+  var checking = {};          // file name -> true while its check runs
+  var checkErrors = {};       // file name -> last error (this session only)
+  var UPDATE_EVERY = 12 * 3600000;
+  function linkedFiles() { return files.filter(function (f) { return f.url; }); }
+  function fileByName(name) { return files.filter(function (f) { return f.name === name; })[0]; }
+  // Resolves to 'same', 'updated' (apply) / 'available' (only marked), or 'error'.
+  async function checkFile(name, apply) {
+    var f = fileByName(name);
+    if (!f || !f.url || checking[name]) return 'busy';
+    checking[name] = true; delete checkErrors[name];
+    if (apply) render();
+    try {
+      var file = await fetchAsFile(f.url);
+      if (isImageFile(file)) throw new Error('The link now points to an image, not a question file.');
+      var text = await readFile(file);
+      f = fileByName(name);
+      if (!f) return 'busy'; // removed meanwhile
+      f.checked = Date.now();
+      if (f.hash === hash(text)) { delete f.update; save(KEYS.files, files); return 'same'; }
+      if (!apply) { f.update = true; save(KEYS.files, files); return 'available'; }
+      var report = await importFiles([file]);
+      if (!report || !(report.added + report.updated + report.unchanged + report.same)) {
+        throw new Error((report && report.errors[0]) || 'The new version has no usable questions. Nothing was changed.');
+      }
+      return 'updated';
+    } catch (e) {
+      checkErrors[name] = (e && e.message) || 'The link couldn’t be loaded.';
+      return 'error';
+    } finally {
+      delete checking[name];
+      if (apply) render();
+    }
+  }
+  async function updateOne(name) {
+    var r = await checkFile(name, true);
+    if (r === 'same') toast('Already up to date');
+    else if (r === 'error') toast('Couldn’t check ' + snippet(baseName(name), 40) + ', see Files');
+  }
+  async function updateAll() {
+    var list = linkedFiles().map(function (f) { return f.name; }), res = { same: 0, updated: 0, error: 0 };
+    if (!list.length) return;
+    S.checkingAll = true; render();
+    try {
+      for (var i = 0; i < list.length; i++) {
+        var r = await checkFile(list[i], true);
+        if (res[r] != null) res[r]++;
+      }
+    } finally { S.checkingAll = false; render(); }
+    // A single updated file already showed its own import message.
+    if (res.updated && list.length === 1) return;
+    var parts = [];
+    if (res.updated) parts.push(plural(res.updated, 'file') + ' updated');
+    if (res.same) parts.push(res.same + ' up to date');
+    if (res.error) parts.push(plural(res.error, 'file') + ' couldn’t be checked');
+    toast(parts.join(' · ') || 'Nothing to check');
+  }
+  async function backgroundCheck() {
+    if (!navigator.onLine) return;
+    var due = linkedFiles().filter(function (f) { return !f.update && Date.now() - (f.checked || f.at || 0) > UPDATE_EVERY; })
+      .map(function (f) { return f.name; });
+    var found = 0;
+    for (var i = 0; i < due.length; i++) if (await checkFile(due[i], false) === 'available') found++;
+    var waiting = linkedFiles().filter(function (f) { return f.update; }).length;
+    if (found) {
+      if (S.screen === 'library') render();
+      if (S.run && S.screen !== 'library') return; // don't interrupt a session; the Library shows it
+      toast(waiting === 1 ? 'A linked question file has an update' : waiting + ' linked question files have updates',
+        { label: 'View', run: function () { go('library'); } });
+    }
+  }
+  function removeGone(entry) {
+    var ids = entry.ids.filter(function (id) { return bank[id]; });
+    if (!ids.length) return;
+    if (!confirm('Remove ' + plural(ids.length, 'question') + ' that ' + (ids.length === 1 ? 'is' : 'are') + ' no longer in ' + baseName(entry.file) + '? Your progress on them is kept.')) return;
+    ids.forEach(function (id) { delete bank[id]; });
+    var f = fileByName(entry.file);
+    if (f) f.count = bankList().filter(function (q) { return q.source === entry.file; }).length;
+    if (S.lastImport) S.lastImport.gone = S.lastImport.gone.filter(function (g) { return g !== entry; });
+    persistRemove(ids).then(function () { render(); toast('Removed ' + plural(ids.length, 'question')); });
   }
 
   // ---------------------------------------------------------------------------
@@ -1257,7 +1635,9 @@
   var S = {
     screen: 'loading',
     setup: Object.assign({ mode: 'practice', subjects: [], topics: [], difficulty: [], pool: 'all', studied: 'any', count: 20, secsPerItem: SECONDS_PER_ITEM }, load(KEYS.setup, {})),
-    run: null, results: null, reviewIdx: 0, lastImport: null
+    run: null, results: null, reviewIdx: 0, lastImport: null,
+    paste: { text: '', error: '', busy: false },
+    incoming: null // share link being confirmed: { url, host, busy, file, count, images, error }
   };
   // Older saves had a single `topic` string (from the dropdown).
   if (S.setup.topic && !S.setup.topics.length) S.setup.topics = [S.setup.topic];
@@ -1634,6 +2014,21 @@
     });
     var folderBtn = 'webkitdirectory' in folderInput ? h('button', { type: 'button', class: 'btn btn-outline', style: 'align-self:flex-start',
       onclick: function () { folderInput.click(); } }, icon('upload'), 'Choose a folder (questions + images)') : null;
+    var pasteArea = h('textarea', { class: 'input paste-box', rows: 3, spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off',
+      placeholder: 'https://… link to a .json file or image, or paste the questions’ JSON here', value: S.paste.text,
+      'aria-label': 'Link or pasted questions', disabled: S.paste.busy,
+      oninput: function (e) { S.paste.text = e.target.value; },
+      onkeydown: function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); importFromBox(); } } });
+    var pasteCard = h('div', { class: 'card stack' },
+      h('h2', { class: 'section-title' }, 'From a link or pasted text'),
+      pasteArea,
+      S.paste.error ? h('p', { class: 'small', role: 'alert', style: 'margin:0;color:var(--destructive-ink)' }, S.paste.error) : null,
+      h('div', { class: 'row wrap', style: 'gap:10px;align-items:center' },
+        h('button', { type: 'button', class: 'btn btn-outline', disabled: S.paste.busy, onclick: importFromBox },
+          icon('upload'), S.paste.busy ? 'Loading…' : 'Load'),
+        h('p', { class: 'caption', style: 'margin:0;flex:1 1 220px' },
+          'Links work from hosts that let apps read them: GitHub files, Gists, rentry.co, your own site. Pastebin doesn’t, so paste its text instead. '
+          + 'Images next to a linked .json (like images/x.png) load from the same place.')));
     var imgs = imageStatus();
     var imageCard = imgs.used || imgs.stored ? h('div', { class: 'card stack' },
       h('h2', { class: 'section-title' }, 'Images'),
@@ -1663,6 +2058,7 @@
           h('div', null, h('span', { class: 'mono title' }, rep.added), h('span', { class: 'small muted' }, ' new')),
           h('div', null, h('span', { class: 'mono title' }, rep.updated), h('span', { class: 'small muted' }, ' updated')),
           rep.images ? h('div', null, h('span', { class: 'mono title' }, rep.images), h('span', { class: 'small muted' }, rep.images === 1 ? ' image' : ' images')) : null,
+          rep.same ? h('div', null, h('span', { class: 'mono title' }, rep.same), h('span', { class: 'small muted' }, ' already up to date')) : null,
           rep.unchanged ? h('div', null, h('span', { class: 'mono title' }, rep.unchanged), h('span', { class: 'small muted' }, ' older copies ignored')) : null,
           h('div', null, h('span', { class: 'mono title', style: rep.skipped ? 'color:var(--at-risk-ink)' : null }, rep.skipped), h('span', { class: 'small muted' }, ' skipped'))),
         reasons.length ? h('ul', { class: 'small muted', style: 'margin:0;padding-left:18px' },
@@ -1683,6 +2079,19 @@
           h('ul', { class: 'small muted', style: 'margin:0;padding-left:18px' }, rep.lookalikes.slice(0, 20).map(function (c) {
             return h('li', null, '“', c.stem, '” (', c.where, '): ', h('span', { class: 'mono' }, c.id), ' = ', h('span', { class: 'mono' }, c.other));
           }))) : null,
+        (rep.gone || []).map(function (g) {
+          var left = g.ids.filter(function (id) { return bank[id]; });
+          if (!left.length) return null;
+          return h('div', { class: 'import-warn' },
+            h('p', { class: 'small', style: 'margin:0;font-weight:700' },
+              plural(left.length, 'question is', 'questions are') + ' no longer in ' + baseName(g.file) + '. You still have ' + (left.length === 1 ? 'it' : 'them') + ':'),
+            h('ul', { class: 'small muted', style: 'margin:0;padding-left:18px' }, left.slice(0, 10).map(function (id) {
+              return h('li', null, '“', snippet(bank[id].stem), '” ', h('span', { class: 'mono' }, id));
+            })),
+            left.length > 10 ? h('p', { class: 'caption', style: 'margin:0' }, '…and ' + (left.length - 10) + ' more.') : null,
+            h('button', { type: 'button', class: 'btn btn-ghost', style: 'align-self:flex-start;height:32px;font-size:13px', onclick: function () { removeGone(g); } },
+              icon('trash'), left.length === 1 ? 'Remove it' : 'Remove them'));
+        }),
         rep.repeats ? h('p', { class: 'caption', style: 'margin:0' },
           plural(rep.repeats, 'question', 'questions') + ' appeared more than once in this import and counted once.') : null);
     }
@@ -1694,19 +2103,39 @@
         ? plural(n, 'question') + ' across ' + plural(subs.length, 'subject') + '. Stored on this device only.'
         : 'Load exported question files to get started. Everything stays on this device.'),
       dbWarning(),
+      incomingCard(),
       zone,
       folderBtn, folderInput,
+      pasteCard,
       installBanner(),
       report,
       n ? h('button', { class: 'btn-play', onclick: function () { go('setup'); } }, 'Start reviewing', icon('right')) : null,
       files.length ? h('div', { class: 'card stack' },
-        h('h2', { class: 'section-title' }, 'Files'),
+        h('div', { class: 'row', style: 'gap:10px;align-items:center;justify-content:space-between' },
+          h('h2', { class: 'section-title', style: 'margin:0' }, 'Files'),
+          linkedFiles().length ? h('button', { type: 'button', class: 'btn btn-ghost', style: 'height:32px;font-size:13px',
+            disabled: S.checkingAll || !navigator.onLine, title: navigator.onLine ? null : 'Needs a connection', onclick: updateAll },
+            icon('rotate'), S.checkingAll ? 'Checking…' : linkedFiles().length === 1 ? 'Check for updates' : 'Check all for updates') : null),
         h('div', { class: 'list' }, files.map(function (f) {
+          var busy = !!checking[f.name], err = checkErrors[f.name];
           return h('div', { class: 'list-item' },
             h('div', { class: 'file-icon' }, icon('file')),
-            h('div', { class: 'grow' },
-              h('div', { style: 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, f.name),
-              h('div', { class: 'caption' }, plural(f.count, 'question') + ' · loaded ' + fmtDate(f.at))));
+            h('div', { class: 'grow', style: 'min-width:0' },
+              h('div', { style: 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap', title: f.url || null }, f.title || f.name),
+              f.title ? h('div', { class: 'caption mono', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, f.name) : null,
+              h('div', { class: 'caption' }, plural(f.count, 'question') + (f.parts ? ' in ' + plural(f.parts, 'file') : '') + ' · loaded ' + fmtDate(f.at)
+                + (f.url && f.checked && fmtDate(f.checked) !== fmtDate(f.at) ? ' · checked ' + fmtDate(f.checked) : '')),
+              busy ? h('div', { class: 'caption' }, 'Checking for updates…')
+                : err ? h('div', { class: 'caption', style: 'color:var(--destructive-ink)' }, err)
+                : f.update ? h('div', { class: 'caption', style: 'color:var(--flame-ink);font-weight:700' }, 'Update available') : null),
+            f.url && f.update && !busy ? h('button', { type: 'button', class: 'btn btn-flame', style: 'height:32px;font-size:13px;flex:none;padding:0 12px',
+              onclick: function () { updateOne(f.name); } }, 'Update') : null,
+            f.url && !f.update ? h('button', { type: 'button', class: 'btn btn-ghost btn-icon', style: 'height:32px;width:32px;flex:none',
+              disabled: busy || S.checkingAll, 'aria-label': 'Check ' + f.name + ' for updates', title: 'Check for updates',
+              onclick: function () { updateOne(f.name); } }, icon('rotate')) : null,
+            f.url ? h('button', { type: 'button', class: 'btn btn-ghost btn-icon', style: 'height:32px;width:32px;flex:none',
+              'aria-label': 'Share ' + f.name, title: 'Share a link that adds this file', onclick: function () { shareFileLink(f); } },
+              icon('share')) : null);
         }))) : null,
       n ? h('div', { class: 'card stack' },
         h('h2', { class: 'section-title' }, 'Subjects'),
@@ -2920,9 +3349,13 @@
   applyPrefs();
   render();
   // Whatever happens while opening the bank, leave the loading screen.
+  var sharedUrl = takeShareParam();
   var bankReady = loadBank().catch(function () { dbState.down = true; }).then(function () {
     S.screen = bankSize() && !dbState.down ? 'setup' : 'library';
     render();
+    if (sharedUrl) openShareLink(sharedUrl);
+    // Quietly look for updates to linked files a little after opening.
+    if (!dbState.down) setTimeout(backgroundCheck, 4000);
   });
   // Installed app opened with .json files (Chrome/Edge file handling).
   if ('launchQueue' in window) {

@@ -39,6 +39,48 @@ The full reference is [`schema.json`](schema.json), and [`sample/handwritten-exa
 - **Optional:** `subjectName` / `subject`, `topicName` / `topic`, `tags`, `difficulty` (any label), `isSata`, and `lastSeenAt` (on re-import, an older copy doesn't replace a newer one).
 - **`lockOrder`:** `true` keeps the written choice order even with shuffling on, and `false` always allows shuffling. When it's missing, the order is kept if a choice says something like "All of the above" or "Both A and B".
 
+### From a link or pasted text
+The Library's **From a link or pasted text** box takes either:
+- **A link** (`https://…`) to a question file or an image. GitHub `blob`, Gist, Pastebin and rentry share-page links are turned into raw-file links automatically. The host must let apps read its files: GitHub (`raw.githubusercontent.com`), Gists, rentry.co and your own site do; **Pastebin does not**, so copy the paste's text and paste that instead. In a linked file, relative image paths load from next to it: `images/x.png` in `https://host/set/q.json` loads `https://host/set/images/x.png` and is saved for offline use when the host allows.
+- **The JSON itself**, pasted in. Relative image paths are matched to images loaded on the device, as with files.
+
+Ctrl+Enter (⌘+Enter) loads it too.
+
+### Sets: several files behind one link
+A set file lists question files, so a big bank split into parts loads, shares and updates from one link:
+
+```json
+{
+  "title": "Anatomy",
+  "files": ["cardio.json", "neuro/part1.json", "https://example.com/extra.json"],
+  "images": ["images/diagram-1.png"]
+}
+```
+
+- **`files`**: question files, relative to the set file or full https:// links (GitHub page links are turned into raw-file links). At most 50. A set can't list another set.
+- **`images`** (optional): images to save for offline use straight away, even before a question shows them. Images used by the questions are saved anyway; list extras here.
+- **`title`** (optional): shown in **Library → Files** and in the share prompt.
+
+Load the set file's link like any other. Each question's relative images load from next to *its own* file, so `images/a.png` in `neuro/part1.json` means `neuro/images/a.png`. The set shows as one entry in **Files**; **Share** and **Check for updates** cover every file in it, including files added to the list later. If any listed file can't be loaded, nothing is imported, so a file that is temporarily down never looks like removed questions.
+
+A set file must be loaded from its link. If you choose it from your device, Last import says so. A set pasted as text works when every entry is a full https:// link, but without a link of its own it can't be shared or checked for updates.
+
+### Share links
+A file loaded from a link gets a **Share** button in **Library → Files**. It shares (on phones) or copies a link like `https://your-site/?import=<link to the file>`. Opening it opens the Reviewer, checks the file, and asks **Add N shared questions?** before importing anything. You can also write these links by hand: put the file's address, URL-encoded, after `?import=`. Pasted text has no address, so it can't be shared this way: put it on a Gist or GitHub first.
+
+On iPhone and iPad, an app added to the Home Screen keeps its own storage, separate from Safari. Open a share link in Safari and the questions go into Safari's copy, not the installed app. Paste the file's link into the installed app's **From a link or pasted text** box instead.
+
+### Updates for linked files
+Files loaded from a link remember where they came from. In **Library → Files**, the ↻ button next to one (or **Check all for updates**) loads the link again:
+- If the file hasn't changed, nothing happens ("Already up to date").
+- If it has, it's imported: new questions are added and changed ones replaced, and your progress is kept (matched by `id`, so keep ids stable when you edit a hosted file). **Last import** counts what actually changed.
+- Questions the file no longer has are **kept** and listed in **Last import**, with a button to remove them.
+- If the new version has no usable questions, nothing is changed.
+
+A few seconds after the app opens (online), linked files not checked in the last 12 hours are checked in the background. A file with changes shows **Update available** with an **Update** button; nothing changes until you tap it. This check doesn't interrupt a review session that's in progress.
+
+Hosts can cache files for a few minutes (GitHub raw files for about 5), so an edit you just pushed may not show up straight away.
+
 ### The import report
 **Library → Last import** lists what was added, updated and skipped (with reasons), ids reused for a different question, and lookalikes: questions identical to one already loaded under another id.
 

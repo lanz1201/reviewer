@@ -593,3 +593,5 @@ details > summary::-webkit-details-marker { display: none; }
 .study-actions { flex-wrap: wrap; gap: 8px; }
 .study-actions .btn { height: 40px; flex: 1 1 140px; justify-content: center; }
 .study-actions .btn .icon { width: 18px; height: 18px; }
+.paste-box { height: auto; min-height: 76px; padding: 10px 12px; resize: vertical; font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; line-height: 1.45; color: var(--foreground); }
+.paste-box::placeholder { font-family: var(--font-sans, inherit); color: var(--muted-foreground); }
